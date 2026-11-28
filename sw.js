@@ -1,5 +1,5 @@
 // Service worker: laat de app snel openen; gegevens komen altijd live uit Supabase.
-const VERSION = 'overdevest-v3';
+const VERSION = 'overdevest-v4';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/ui.js', './js/sb.js', './js/config.js',
   './img/logo-navy.png', './img/logo-white.png', './icons/icon-192.png'];
 
