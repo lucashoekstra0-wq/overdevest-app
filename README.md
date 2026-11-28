@@ -48,6 +48,14 @@ Supabase verstuurt standaard alleen e-mail naar leden van je Supabase-team, en m
 2. Noem de functie precies `nos`, plak de inhoud van `supabase/functions/nos/index.ts` en klik op **Deploy**.
 3. Zet bij de instellingen van de functie **Verify JWT** uit, zodat het TV-scherm de koppen mag ophalen.
 
+### 4b. LinkedIn- en Instagram-posts automatisch (optioneel)
+1. Plaats op dezelfde manier de functie `social-sync` (`supabase/functions/social-sync/index.ts`), met **Verify JWT** uit.
+2. Voer `supabase/social-sync.sql` uit in de SQL Editor. Daarna draait het ophalen elke 2 uur.
+3. **Instagram:** maak een gratis account op behold.so, koppel het Instagram-account (moet een zakelijk of creator-account zijn), maak een **JSON-feed** en kopieer de feed-link.
+4. **LinkedIn:** maak een account op rss.app, maak een feed van de LinkedIn-bedrijfspagina en kopieer de feed-link (RSS of JSON).
+5. Plak de links in de app bij **Beheer → LinkedIn & Insta → Automatisch ophalen** en klik op **Nu ophalen**.
+Zonder feed-links tonen de app en de TV alleen de links naar de LinkedIn- en Instagram-pagina.
+
 ### 5. De app aan Supabase koppelen
 1. Ga in Supabase naar **Project Settings → API Keys** (of **Data API**).
 2. Kopieer de **Project URL** en de **publishable key** (of de **anon key**).
