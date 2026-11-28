@@ -54,23 +54,26 @@ async function boot(session) {
   try {
     const me = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
     if (!me) throw new Error('Je account is nog niet compleet. Neem contact op met Lucas of Dennis.');
-    if (!me.active) throw new Error('Je account is gedeactiveerd.');
+    if (!me.active) throw new Error('Je account wacht op goedkeuring door Lucas of Dennis. Zodra je bent goedgekeurd, kun je hier opnieuw inloggen.');
     ctx.me = me;
     await loadPeople();
     if (location.hash.includes('access_token') || !location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
     listenRealtime();
     render();
   } catch (e) {
-    app.innerHTML = `<div class="login"><div class="card"><h2>Er ging iets mis</h2><p class="muted" style="margin-top:6px">${esc(e.message)}</p>
-      <button class="btn navy block" style="margin-top:16px" id="logout">Uitloggen</button></div></div>`;
+    const pending = e.message.includes('goedkeuring');
+    app.innerHTML = `<div class="login"><div class="card"><h2>${pending ? 'Bijna binnen' : 'Er ging iets mis'}</h2><p class="muted" style="margin-top:6px">${esc(e.message)}</p>
+      ${pending ? '<button class="btn primary block" style="margin-top:16px" id="retry">Opnieuw proberen</button>' : ''}
+      <button class="btn navy block" style="margin-top:10px" id="logout">Uitloggen</button></div></div>`;
+    document.getElementById('retry')?.addEventListener('click', () => location.reload());
     document.getElementById('logout').onclick = () => sb.auth.signOut();
   }
 }
 
 // ------------------------------------------------------------------
-//  Inloggen met code of link per e-mail
+//  Inloggen met e-mailadres en wachtwoord (nieuwe accounts: goedkeuring door beheerder)
 // ------------------------------------------------------------------
-function showLogin(step = 'email', email = '') {
+function showLogin(step = 'login', email = '') {
   app.innerHTML = `
     <div class="login">
       <div class="hero" style="margin-bottom:16px">
@@ -81,41 +84,48 @@ function showLogin(step = 'email', email = '') {
         <p style="margin-top:8px;opacity:.85;max-width:240px">Lunch, koffie, agenda en alles wat er op kantoor speelt.</p>
       </div>
       <form class="card" id="loginForm">
-        ${step === 'email' ? `
-          <label class="field" for="email" style="margin-top:0">Je werk-e-mailadres</label>
-          <input class="input" id="email" name="email" type="email" autocomplete="email" required placeholder="naam@${esc(ALLOWED_DOMAIN)}" value="${esc(email)}">
-          <button class="btn primary block" type="submit" style="margin-top:14px">Stuur mij een inlogcode</button>
-          <p class="small muted" style="margin-top:10px">Geen wachtwoord nodig. Je krijgt een code per e-mail.</p>
+        <h2 style="margin-bottom:4px">${step === 'signup' ? 'Account aanmaken' : 'Inloggen'}</h2>
+        <label class="field" for="email">Je werk-e-mailadres</label>
+        <input class="input" id="email" name="email" type="email" autocomplete="email" required placeholder="naam@${esc(ALLOWED_DOMAIN)}" value="${esc(email)}">
+        <label class="field" for="password">Wachtwoord</label>
+        <input class="input" id="password" name="password" type="password" required minlength="8"
+          autocomplete="${step === 'signup' ? 'new-password' : 'current-password'}" placeholder="${step === 'signup' ? 'Minimaal 8 tekens' : ''}">
+        ${step === 'signup' ? `
+          <label class="field" for="password2">Herhaal wachtwoord</label>
+          <input class="input" id="password2" name="password2" type="password" required minlength="8" autocomplete="new-password">
+          <button class="btn primary block" type="submit" style="margin-top:14px">Account aanmaken</button>
+          <p class="small muted" style="margin-top:10px">Alleen @${esc(ALLOWED_DOMAIN)}-adressen. Na het aanmaken keurt Lucas of Dennis je account goed.</p>
+          <button class="linkbtn" type="button" id="switch" style="margin-top:6px">Ik heb al een account</button>
         ` : `
-          <p style="font-size:15px">We hebben een code gestuurd naar <strong>${esc(email)}</strong>.</p>
-          <label class="field" for="code">Inlogcode uit de e-mail</label>
-          <input class="input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" placeholder="123456" style="font-size:24px;letter-spacing:.2em;text-align:center">
           <button class="btn primary block" type="submit" style="margin-top:14px">Inloggen</button>
-          <button class="linkbtn" type="button" id="again" style="margin-top:6px">Ander e-mailadres of opnieuw sturen</button>
-          <p class="small muted" style="margin-top:6px">Kreeg je een link? Tik erop op dit apparaat, dat werkt ook.</p>
+          <button class="linkbtn" type="button" id="switch" style="margin-top:6px">Nog geen account? Maak er een aan</button>
+          <p class="small muted" style="margin-top:6px">Wachtwoord vergeten? Vraag Lucas of Dennis om je account te resetten.</p>
         `}
       </form>
     </div>`;
 
   const form = document.getElementById('loginForm');
-  document.getElementById('again')?.addEventListener('click', () => showLogin('email', email));
+  document.getElementById('switch').addEventListener('click', () =>
+    showLogin(step === 'signup' ? 'login' : 'signup', form.email.value.trim()));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
     try {
-      if (step === 'email') {
-        const addr = form.email.value.trim().toLowerCase();
-        if (ALLOWED_DOMAIN && !addr.endsWith('@' + ALLOWED_DOMAIN)) throw new Error(`Gebruik je @${ALLOWED_DOMAIN}-adres.`);
-        const { error } = await sb.auth.signInWithOtp({
-          email: addr,
-          options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname }
-        });
-        if (error) throw new Error(error.message.includes('Database error') ? 'Dit e-mailadres heeft geen toegang.' : error.message);
-        showLogin('code', addr);
+      const addr = form.email.value.trim().toLowerCase();
+      const password = form.password.value;
+      if (ALLOWED_DOMAIN && !addr.endsWith('@' + ALLOWED_DOMAIN)) throw new Error(`Gebruik je @${ALLOWED_DOMAIN}-adres.`);
+      if (step === 'signup') {
+        if (password !== form.password2.value) throw new Error('De wachtwoorden zijn niet hetzelfde.');
+        const { data, error } = await sb.auth.signUp({ email: addr, password });
+        if (error) throw new Error(
+          error.message.includes('Database error') ? 'Dit e-mailadres heeft geen toegang.' :
+          /already registered|already exists/i.test(error.message) ? 'Voor dit adres bestaat al een account. Log in met je wachtwoord.' :
+          /password/i.test(error.message) ? 'Kies een sterker wachtwoord van minimaal 8 tekens.' : error.message);
+        if (!data.session) throw new Error('Voor dit adres bestaat al een account. Log in met je wachtwoord.');
       } else {
-        const { error } = await sb.auth.verifyOtp({ email, token: form.code.value.trim(), type: 'email' });
-        if (error) throw new Error('Die code klopt niet of is verlopen.');
+        const { error } = await sb.auth.signInWithPassword({ email: addr, password });
+        if (error) throw new Error('E-mailadres of wachtwoord klopt niet.');
       }
     } catch (err) {
       toast(err.message, true);

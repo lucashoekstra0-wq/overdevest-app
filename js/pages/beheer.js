@@ -20,12 +20,15 @@ export async function render(el, ctx) {
 
 // ---------------- Medewerkers ----------------
 async function mensen(el, ctx) {
-  const people = Object.values(await loadPeople(true));
+  // Niet-actieve accounts (nieuw, wachten op goedkeuring) bovenaan
+  const people = Object.values(await loadPeople(true)).sort((a, b) => a.active - b.active);
+  const waiting = people.filter(p => !p.active).length;
   el.innerHTML = `
+    ${waiting ? `<p class="section small" style="font-weight:700;color:#C93A1F">${waiting} ${waiting === 1 ? 'account wacht' : 'accounts wachten'} op goedkeuring. Ken je deze collega? Zet dan "Actief" aan.</p>` : ''}
     <section class="section card" style="padding:4px 16px">
       <ul class="list">
         ${people.map(p => `<li style="flex-wrap:wrap;padding:10px 0">
-          <div style="flex:1;min-width:180px"><div style="font-weight:700">${esc(p.full_name)}${p.id === ctx.me.id ? ' (jij)' : ''}</div><div class="small muted">${esc(p.email)}</div></div>
+          <div style="flex:1;min-width:180px"><div style="font-weight:700">${esc(p.full_name)}${p.id === ctx.me.id ? ' (jij)' : ''}${p.active ? '' : ' <span class="small" style="color:#C93A1F">· niet actief</span>'}</div><div class="small muted">${esc(p.email)}</div></div>
           <div class="row" style="gap:6px;flex-wrap:wrap">
             ${toggle(p, 'is_admin', 'Beheerder', p.id === ctx.me.id)}
             ${toggle(p, 'in_roulette', 'Roulette')}
@@ -33,7 +36,7 @@ async function mensen(el, ctx) {
           </div></li>`).join('')}
       </ul>
     </section>
-    <p class="section small muted">Nieuwe collega's verschijnen hier automatisch zodra ze voor het eerst inloggen. Zet "Actief" uit voor collega's die uit dienst zijn.</p>`;
+    <p class="section small muted">Nieuwe collega's verschijnen hier zodra ze een account aanmaken, en kunnen pas iets na goedkeuring (Actief aan). Zet "Actief" uit voor collega's die uit dienst zijn. Wachtwoord vergeten: verwijder de gebruiker in Supabase onder Authentication → Users, daarna kan die collega opnieuw een account aanmaken.</p>`;
   el.onclick = async (e) => {
     const b = e.target.closest('[data-flag]');
     if (!b) return;

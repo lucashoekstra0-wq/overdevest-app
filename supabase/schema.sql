@@ -86,8 +86,9 @@ begin
     raise exception 'Alleen e-mailadressen van @% hebben toegang', dom;
   end if;
   nm := initcap(replace(replace(local, '.', ' '), '-', ' '));
-  insert into public.profiles (id, email, full_name, is_admin)
-  values (new.id, lower(new.email), nm, admins ? lower(new.email))
+  -- Nieuwe accounts wachten op goedkeuring door een beheerder (behalve de beheerders zelf)
+  insert into public.profiles (id, email, full_name, is_admin, active)
+  values (new.id, lower(new.email), nm, admins ? lower(new.email), admins ? lower(new.email))
   on conflict (id) do nothing;
   insert into public.private_profiles (user_id) values (new.id) on conflict do nothing;
   return new;
