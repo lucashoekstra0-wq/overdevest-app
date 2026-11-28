@@ -67,8 +67,8 @@ export function topTied(rows, kind) {
 }
 
 export function roundTabs(active) {
-  return `<div class="chips scroll" role="tablist" style="margin-top:0">
-    <a class="chip" href="#/werknemer" role="tab" aria-pressed="${active === 'werknemer'}" style="display:inline-flex;align-items:center">Collega van de week</a>
-    <a class="chip" href="#/darts" role="tab" aria-pressed="${active === 'darts'}" style="display:inline-flex;align-items:center">Darts</a>
+  return `<div class="chips scroll" role="tablist" style="margin-top:4px">
+    <a class="chip" href="#/werknemer" role="tab" aria-pressed="${active === 'werknemer'}" style="display:inline-flex;align-items:center;text-decoration:none">Collega van de week</a>
+    <a class="chip" href="#/darts" role="tab" aria-pressed="${active === 'darts'}" style="display:inline-flex;align-items:center;text-decoration:none">Darts</a>
   </div>`;
 }
