@@ -160,7 +160,25 @@ async function ruimtes(el, ctx) {
 // ---------------- LinkedIn & Instagram ----------------
 async function social(el, ctx) {
   const list = await q(sb.from('social_highlights').select('*').order('posted_on', { ascending: false }).order('id', { ascending: false }).limit(30));
+  const s = await getSettings(true);
+  const sync = s.social_sync || {};
+  const syncText = sync.at
+    ? `Laatst opgehaald ${new Date(sync.at).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · Instagram: ${sync.instagram || '-'} · LinkedIn: ${sync.linkedin || '-'}`
+    : 'Nog niet opgehaald.';
   el.innerHTML = `
+    <form class="section card" id="feeds">
+      <h2>Automatisch ophalen</h2>
+      <p class="small muted" style="margin-top:4px">Vul een feed-link in, dan komen nieuwe posts elke 2 uur vanzelf in de app en op de TV. Leeg laten = uit; dan staan er alleen de links naar onze pagina's.</p>
+      <label class="field" for="igf">Instagram-feed (JSON-link van behold.so)</label>
+      <input class="input" type="url" id="igf" name="instagram_feed" placeholder="https://feeds.behold.so/…" value="${esc(s.instagram_feed || '')}">
+      <label class="field" for="lif">LinkedIn-feed (link van rss.app)</label>
+      <input class="input" type="url" id="lif" name="linkedin_feed" placeholder="https://rss.app/feeds/….xml" value="${esc(s.linkedin_feed || '')}">
+      <div class="grid2" style="margin-top:12px">
+        <button class="btn navy" type="submit">Opslaan</button>
+        <button class="btn ghost" type="button" data-act="sync">Nu ophalen</button>
+      </div>
+      <p class="small muted" style="margin-top:8px" id="syncinfo">${esc(syncText)}</p>
+    </form>
     <section class="section card">
       <h2>Post uitlichten</h2>
       <p class="small muted" style="margin-top:4px">Zet hier de nieuwste LinkedIn- of Instagram-post van Overdevest neer. De laatste van elk platform verschijnt op Social en op het TV-scherm.</p>
@@ -169,13 +187,32 @@ async function social(el, ctx) {
     <section class="section card" style="padding:4px 16px">
       <ul class="list">${list.map(h => `<li>
         <span class="badge ${h.platform === 'linkedin' ? 'navy' : 'red'}">${h.platform === 'linkedin' ? 'LinkedIn' : 'Instagram'}</span>
-        <div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.body || h.url || '(zonder tekst)')}</div><div class="small muted">${esc(longDate(fromYmd(h.posted_on)))}</div></div>
+        <div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(h.body || h.url || '(zonder tekst)')}</div><div class="small muted">${esc(longDate(fromYmd(h.posted_on)))}${h.external_id ? ' · automatisch' : ''}</div></div>
         <button class="iconbtn" data-act="del" data-id="${h.id}" aria-label="Verwijderen">${icon('trash', 18, '#5B6B7C')}</button></li>`).join('') || '<li class="empty">Nog niets toegevoegd.</li>'}</ul>
     </section>`;
+  el.querySelector('#feeds').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      for (const k of ['instagram_feed', 'linkedin_feed']) {
+        const v = String(fd.get(k) || '').trim();
+        if (v && !/^https:\/\//.test(v)) throw new Error('Een feed-link begint met https://');
+        await q(sb.from('settings').upsert({ key: k, value: v }));
+      }
+      toast('Feed-links opgeslagen');
+    } catch (err) { toast(err.message, true); }
+  };
   el.onclick = async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     try {
+      if (b.dataset.act === 'sync') {
+        b.disabled = true; el.querySelector('#syncinfo').textContent = 'Bezig met ophalen…';
+        const { data, error } = await sb.functions.invoke('social-sync', { body: { force: true } });
+        if (error) throw new Error('Ophalen lukte niet. Staat de functie "social-sync" in Supabase?');
+        toast(data?.skipped ? 'Net al opgehaald' : `Instagram: ${data.instagram} · LinkedIn: ${data.linkedin}`);
+        return social(el, ctx);
+      }
       if (b.dataset.act === 'del' && confirm('Verwijderen?')) { await q(sb.from('social_highlights').delete().eq('id', b.dataset.id)); social(el, ctx); }
       if (b.dataset.act === 'add') sheet(`<form><h2>Post uitlichten</h2>
         <label class="field" for="pl">Platform</label>

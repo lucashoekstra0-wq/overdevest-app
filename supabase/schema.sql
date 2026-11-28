@@ -251,6 +251,16 @@ create table if not exists public.social_highlights (
   posted_on  date not null default public.today_nl(),
   created_at timestamptz not null default now()
 );
+-- Automatisch opgehaalde posts krijgen een eigen kenmerk, zodat ze maar één keer binnenkomen
+alter table public.social_highlights add column if not exists external_id text;
+do $$ begin
+  alter table public.social_highlights add constraint social_highlights_external_id_key unique (external_id);
+exception when duplicate_object or duplicate_table then null; end $$;
+
+-- Feed-links voor automatisch ophalen (Instagram via Behold, LinkedIn via RSS.app); leeg = uit
+insert into public.settings (key, value) values
+  ('instagram_feed', '""'), ('linkedin_feed', '""'), ('social_sync', '{}')
+on conflict (key) do nothing;
 
 -- ---------------------------------------------------------------------
 --  Werknemer van de week
@@ -723,9 +733,9 @@ where not exists (select 1 from public.snacks);
 insert into public.rooms (name, capacity, features, sort)
 select * from (values
   ('Vergaderruimte 1', 8, 'scherm', 1),
-  ('Vergaderruimte 2', 4, 'whiteboard', 2),
-  ('Directiekamer', 6, '', 3),
-  ('Teams-ruimte', 4, 'Teams-scherm en camera', 4)) v(name, capacity, features, sort)
+  ('Vergaderruimte 2', 8, 'scherm en whiteboard', 2),
+  ('Directiekamer', 6, 'scherm', 3),
+  ('Teams-ruimte', 1, 'Teams-scherm en camera', 4)) v(name, capacity, features, sort)
 where not exists (select 1 from public.rooms);
 
 -- ---------------------------------------------------------------------
