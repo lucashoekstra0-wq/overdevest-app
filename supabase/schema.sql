@@ -751,3 +751,12 @@ grant execute on function public.tv_feed(text) to anon;
 alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
 alter default privileges in schema public grant usage, select on sequences to authenticated;
 alter default privileges in schema public grant execute on functions to authenticated;
+
+-- De beheerrol (gebruikt door Edge Functions zoals social-sync) mag alles; de app-gebruikers niet
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;

@@ -102,7 +102,8 @@ Deno.serve(async (req) => {
   const reply = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-  const { data: rows } = await db.from('settings').select('key, value').in('key', ['instagram_feed', 'linkedin_feed', 'social_sync']);
+  const { data: rows, error: readError } = await db.from('settings').select('key, value').in('key', ['instagram_feed', 'linkedin_feed', 'social_sync']);
+  if (readError) return reply({ error: 'instellingen lezen lukte niet: ' + readError.message }, 500);
   const s = Object.fromEntries((rows ?? []).map((r) => [r.key, r.value]));
   const last = s.social_sync?.at ? Date.parse(s.social_sync.at) : 0;
   const force = (await req.json().catch(() => ({})))?.force === true && await isAdmin(req);
@@ -134,6 +135,7 @@ Deno.serve(async (req) => {
   }
 
   const status = { at: new Date().toISOString(), ...result };
-  await db.from('settings').upsert({ key: 'social_sync', value: status });
+  const { error: saveError } = await db.from('settings').upsert({ key: 'social_sync', value: status });
+  if (saveError) return reply({ ...status, error: 'status opslaan lukte niet: ' + saveError.message }, 500);
   return reply(status);
 });
