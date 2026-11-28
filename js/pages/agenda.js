@@ -29,11 +29,10 @@ export async function render(el, ctx) {
 // ------------------------------------------------------------------
 async function rooms(el, ctx) {
   const me = ctx.me;
+  // Altijd vanaf vandaag, een week vooruit (ook in het weekend), zodat je niet per ongeluk een andere dag boekt
   const today = new Date();
-  let monday = addDays(today, 1 - isoDow(today));
-  if (isoDow(today) > 5) monday = addDays(monday, 7);
-  const days = [0, 1, 2, 3, 4].map(i => addDays(monday, i));
-  if (!selDay || !days.some(d => ymd(d) === selDay)) selDay = ymd(isoDow(today) <= 5 ? today : monday);
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(today, i));
+  if (!selDay || !days.some(d => ymd(d) === selDay)) selDay = ymd(today);
   const d0 = fromYmd(selDay), d1 = addDays(d0, 1);
 
   const [roomList, bookings] = await Promise.all([
@@ -51,11 +50,11 @@ async function rooms(el, ctx) {
 
   el.innerHTML = `
     <section class="section">
-      <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">
-        ${days.map(d => {
+      <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px">
+        ${days.map((d, i) => {
           const on = ymd(d) === selDay;
-          return `<button data-act="day" data-v="${ymd(d)}" aria-pressed="${on}" style="min-height:58px;border-radius:14px;${on ? 'background:#0B2E4F;color:#fff;border:0' : 'background:#fff;color:#0B2E4F;border:1.5px solid #E3E8EE'}">
-            <span style="display:block;font-size:12px;font-weight:600">${['ma', 'di', 'wo', 'do', 'vr'][isoDow(d) - 1]}</span>
+          return `<button data-act="day" data-v="${ymd(d)}" aria-pressed="${on}" style="min-height:58px;padding:0;border-radius:14px;${on ? 'background:#0B2E4F;color:#fff;border:0' : 'background:#fff;color:#0B2E4F;border:1.5px solid #E3E8EE'}">
+            <span style="display:block;font-size:12px;font-weight:600">${i === 0 ? 'vand.' : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][isoDow(d) - 1]}</span>
             <span style="display:block;font-size:20px;font-weight:700">${d.getDate()}</span></button>`;
         }).join('')}
       </div>
@@ -141,7 +140,7 @@ function bookSheet(roomList, roomId, done) {
       const s = new Date(y, mo - 1, d, h, mi);
       const e = new Date(s.getTime() + Number(fd.get('dur')) * 60000);
       await q(sb.from('bookings').insert({ room_id: Number(fd.get('room')), title: fd.get('title').trim(), starts_at: s.toISOString(), ends_at: e.toISOString() }));
-      toast('Gereserveerd'); selDay = fd.get('date'); done();
+      toast(`Gereserveerd: ${longDate(s)} ${hm(s)}–${hm(e)}`); selDay = fd.get('date'); done();
     });
 }
 
