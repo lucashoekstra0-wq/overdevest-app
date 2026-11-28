@@ -22,6 +22,8 @@ Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschap
 2. Ga in Supabase naar **SQL Editor**, klik op **New query**, plak het hele bestand en klik op **Run**.
    Je hoort "Success. No rows returned" te zien. Het bestand mag je later gerust nog eens uitvoeren.
 
+### 3. Inloggen met wachtwoord, e-mail optioneel
+Zet in Supabase onder **Authentication → Sign In / Providers** de optie **Confirm email** uit en klik op **Save changes**. De app logt in met een wachtwoord; nieuwe accounts wachten op goedkeuring door een beheerder. De e-mailstappen hieronder zijn alleen nodig als je later toch mail wilt versturen.
 
 Supabase verstuurt standaard alleen e-mail naar leden van je Supabase-team, en maximaal 2 per uur. Voor collega's is daarom een eigen e-mailverzender nodig.
 
