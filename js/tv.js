@@ -54,11 +54,19 @@ function paint() {
   // Ruimtes
   const now = Date.now();
   $('rooms').innerHTML = (d.rooms || []).map(r => {
-    const busy = r.busy_until && new Date(r.busy_until) > now;
-    const status = busy ? `bezet tot ${hm(r.busy_until)}` : r.next_start ? `vrij tot ${hm(r.next_start)}` : 'vrij';
-    return `<li class="room"><span class="dot" style="background:${busy ? '#E5482D' : '#0FA3B8'}"></span>
+    // Status op basis van de reserveringen van vandaag, zodat het ook tussen twee verversingen klopt
+    const list = (r.today || []).filter(b => new Date(b.end) > now);
+    const cur = list.find(b => new Date(b.start) <= now);
+    const next = list.find(b => new Date(b.start) > now);
+    const status = cur ? `bezet tot ${hm(cur.end)}` : next ? `vrij tot ${hm(next.start)}` : 'vrij';
+    const upcoming = list.filter(b => b !== cur).slice(0, 2);
+    return `<li class="room" style="flex-wrap:wrap"><span class="dot" style="background:${cur ? '#E5482D' : '#0FA3B8'}"></span>
       <span style="flex:1;font-size:26px;font-weight:700">${esc(r.name)}</span>
-      <span style="font-size:22px;color:${busy ? '#C9D7E4' : '#9EE3EC'}">${status}</span></li>`;
+      <span style="font-size:22px;color:${cur ? '#C9D7E4' : '#9EE3EC'}">${status}</span>
+      ${cur || upcoming.length ? `<span style="flex-basis:100%;padding-left:30px;font-size:20px;color:#C9D7E4;line-height:1.35">
+        ${cur ? `<span style="display:block">Nu: ${esc(cur.title)}${cur.who ? ` · ${esc(cur.who)}` : ''}</span>` : ''}
+        ${upcoming.map(b => `<span style="display:block">${hm(b.start)}–${hm(b.end)} ${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}
+      </span>` : ''}</li>`;
   }).join('');
 
   // Vandaag
@@ -195,7 +203,9 @@ async function loadNews() {
 }
 
 loadFeed(); loadNews();
-setInterval(loadFeed, 60 * 1000);
+// Elke 20 seconden nieuwe gegevens, en meteen als het scherm weer zichtbaar wordt
+setInterval(loadFeed, 20 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadFeed(); });
 setInterval(loadNews, 5 * 60 * 1000);
 // Elke nacht verversen zodat nieuwe versies van de pagina geladen worden
 setInterval(() => { if (new Date().getHours() === 4 && new Date().getMinutes() === 0) location.reload(); }, 60 * 1000);

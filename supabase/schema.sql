@@ -635,7 +635,13 @@ begin
                 'busy_title', (select b.title from public.bookings b where b.room_id = r.id
                                and now() between b.starts_at and b.ends_at limit 1),
                 'next_start', (select min(b.starts_at) from public.bookings b where b.room_id = r.id
-                               and b.starts_at > now() and (b.starts_at at time zone 'Europe/Amsterdam')::date = d)
+                               and b.starts_at > now() and (b.starts_at at time zone 'Europe/Amsterdam')::date = d),
+                -- Alle reserveringen van vandaag die nog niet voorbij zijn
+                'today', (select coalesce(jsonb_agg(jsonb_build_object('start', b.starts_at, 'end', b.ends_at, 'title', b.title,
+                            'who', split_part(p.full_name, ' ', 1)) order by b.starts_at), '[]')
+                          from public.bookings b left join public.profiles p on p.id = b.user_id
+                          where b.room_id = r.id and b.ends_at > now()
+                            and (b.starts_at at time zone 'Europe/Amsterdam')::date = d)
               ) order by r.sort, r.id), '[]') from public.rooms r where r.active),
     'agenda', (select coalesce(jsonb_agg(jsonb_build_object('time', a.starts_at, 'title', a.title, 'location', a.location,
                  'going', (select count(*) from public.rsvps v where v.activity_id = a.id and v.answer = 'ja'))
