@@ -5,7 +5,7 @@ Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschap
 - **App:** werkt in elke browser en is als app op de telefoon te zetten (geen App Store nodig)
 - **Hosting:** gratis via GitHub Pages
 - **Database, inloggen en foto's:** Supabase (gratis abonnement, servers in de EU)
-- **Inloggen:** met een code per e-mail, alleen voor @overdevestadviseurs.nl-adressen
+- **Inloggen:** met e-mailadres en wachtwoord, alleen voor @overdevestadviseurs.nl-adressen. Nieuwe accounts moeten eerst door een beheerder worden goedgekeurd.
 
 ---
 
@@ -22,7 +22,7 @@ Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschap
 2. Ga in Supabase naar **SQL Editor**, klik op **New query**, plak het hele bestand en klik op **Run**.
    Je hoort "Success. No rows returned" te zien. Het bestand mag je later gerust nog eens uitvoeren.
 
-### 3. E-mail instellen (belangrijk)
+
 Supabase verstuurt standaard alleen e-mail naar leden van je Supabase-team, en maximaal 2 per uur. Voor collega's is daarom een eigen e-mailverzender nodig.
 
 1. Maak een gratis account bij bijvoorbeeld **Brevo** (300 mails per dag gratis) of **Resend**. Je kunt ook de Microsoft 365-mailserver van kantoor gebruiken (vraag IT om SMTP-gegevens).
@@ -76,7 +76,7 @@ Stuur de link rond. Iedereen logt in met het werkadres en zet de app op het begi
 - **iPhone:** Safari → deelknop → *Zet op beginscherm*
 - **Android:** Chrome → menu → *App installeren*
 
-Nieuwe collega's verschijnen vanzelf bij **Beheer → Medewerkers**. Zet daar **Actief** uit voor wie uit dienst gaat.
+Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). Collega's maken daarna een account aan en verschijnen bij **Beheer → Medewerkers** als "niet actief": zet **Actief** aan om ze toe te laten, en weer uit voor wie uit dienst gaat. Wachtwoord vergeten: verwijder de gebruiker in Supabase onder **Authentication → Users**, daarna kan die opnieuw een account aanmaken.
 
 ---
 
