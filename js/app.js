@@ -10,6 +10,7 @@ const ROUTES = {
   agenda:    { tab: 'agenda',    load: () => import('./pages/agenda.js') },
   social:    { tab: 'social',    load: () => import('./pages/social.js') },
   werknemer: { tab: 'werknemer', load: () => import('./pages/werknemer.js') },
+  darts:     { tab: 'werknemer', load: () => import('./pages/darts.js') },
   koffie:    { tab: 'home', sub: 'Koffie aanvragen', load: () => import('./pages/koffie.js') },
   profiel:   { tab: null,   sub: 'Mijn profiel',     load: () => import('./pages/profiel.js') },
   beheer:    { tab: null,   sub: 'Beheer',           load: () => import('./pages/beheer.js'), admin: true }
@@ -20,7 +21,7 @@ const TABS = [
   ['lunch', 'Lunch', 'lunch'],
   ['agenda', 'Agenda', 'agenda'],
   ['social', 'Social', 'social'],
-  ['werknemer', 'Werknemer', 'trophy']
+  ['werknemer', 'Punten', 'trophy']
 ];
 
 const ctx = {

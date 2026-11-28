@@ -1,6 +1,6 @@
 # Overdevest App
 
-Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschappen, koffie naar de vergadering, ruimtes reserveren, activiteiten en polls, Social met LinkedIn/Instagram, Werknemer van de week en een TV-scherm voor de kantine.
+Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschappen, koffie naar de vergadering, ruimtes reserveren, activiteiten en polls, Social met LinkedIn/Instagram, Collega van de week met punten, darts en een TV-scherm voor de kantine.
 
 - **App:** werkt in elke browser en is als app op de telefoon te zetten (geen App Store nodig)
 - **Hosting:** gratis via GitHub Pages
@@ -91,7 +91,8 @@ Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). 
 | **Snacks** | Op de snackdag bestel je per snack tot de sluitingstijd. Daarna kan wijzigen niet meer, dat bewaakt de database. De airfryer-collega ziet de totalen en de bestellingen per persoon. |
 | **Koffie** | Je verzoek verschijnt live bij iedereen in de app. De eerste die op *Ik pak het op* tikt, krijgt het. Dubbel oppakken kan niet. Jij ziet de status: opgepakt, onderweg, gebracht. |
 | **Ruimtes** | Dubbel boeken wordt door de database tegengehouden. Met *Boek nu 30 min* reserveer je in één tik. |
-| **Werknemer van de week** | Eén nominatie per persoon per week, niet op jezelf. De winnaar van vorige week staat in de app en op de TV. |
+| **Collega van de week** | Punten per ronde (vrijdag 17:00 tot vrijdag 17:00). Beheerders geven punten voor klusjes (afval, vaatwasser, enz.), elke nominatie is 1 punt. Na vrijdag 17:00 staat de winnaar in de app en op de TV, plus een tussenstand voor collega van de maand. |
+| **Darts** | Iedereen kan een potje invoeren (winnaar + verliezers). Meeste overwinningen in de ronde = dartkampioen van de week. |
 | **Foto van de week** | Plaats een foto in de categorie *Foto van de week*. De foto met de meeste likes van de afgelopen 7 dagen komt op de TV. |
 | **LinkedIn & Instagram** | Beheerders zetten de nieuwste post neer via *Beheer*. Automatisch ophalen vraagt een koppeling met Meta en LinkedIn, die later kan worden toegevoegd. |
 
@@ -109,7 +110,7 @@ tv.html               het TV-scherm (1920×1080, schaalt mee)
 css/app.css           huisstijl
 js/config.js          ← hier vul je de Supabase-gegevens in
 js/app.js             inloggen, menu, live meldingen
-js/pages/*.js         de schermen (home, lunch, koffie, agenda, social, werknemer, profiel, beheer)
+js/pages/*.js         de schermen (home, lunch, koffie, agenda, social, werknemer, darts, profiel, beheer; rounds.js = rondes en standen)
 js/tv.js              logica van het TV-scherm
 supabase/schema.sql   database, beveiliging en startgegevens
 supabase/functions/nos/index.ts   NOS-nieuwsfeed

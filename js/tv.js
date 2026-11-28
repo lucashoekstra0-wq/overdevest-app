@@ -75,16 +75,18 @@ function paint() {
   $('winner').innerHTML = w ? `<div style="display:flex;align-items:center;gap:18px;margin-top:16px;padding:14px 18px;background:#0B2E4F;border-radius:20px">
       <span style="width:56px;height:56px;border-radius:28px;background:#FFC857;color:#0B2E4F;font:800 28px 'Saira Condensed';display:flex;align-items:center;justify-content:center;flex-shrink:0">1</span>
       <span style="flex:1"><strong class="display" style="display:block;font-size:44px;line-height:1">${esc(w.name.split(' ')[0])}</strong>
-      <span class="muted" style="font-size:22px">${w.votes} nominatie${w.votes === 1 ? '' : 's'} vorige week</span></span>
+      <span class="muted" style="font-size:22px">${w.points} punten vorige week</span></span>
       <svg width="44" height="44" viewBox="0 0 24 24" fill="#FFC857" stroke="#FFC857" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 8l5 4 5-7 5 7 5-4-2 11H4z"/></svg></div>`
-    : `<div class="muted" style="font-size:24px;margin-top:14px">Nomineer een collega in de app!</div>`;
+    : `<div class="muted" style="font-size:24px;margin-top:14px">Verdien punten met klusjes en nominaties in de app!</div>`;
   const medal = ['#FFC857', '#C9D2DC', '#E9A27A'];
   $('ranking').innerHTML = (d.ranking || []).slice(0, 4).map((r, i) => `<li class="rank">
       <span class="badge" style="${i < 3 ? `background:${medal[i]};color:#0B2E4F` : ''}">${i + 1}</span>
       <span style="flex:1;font-size:28px;font-weight:600">${esc(r.name)}</span>
-      <span style="font-size:24px;font-weight:700;color:#9EE3EC">${r.votes}</span></li>`).join('')
-    || '<li class="muted" style="font-size:22px">Deze week nog geen nominaties</li>';
-  if ((d.ranking || []).length) $('ranking').insertAdjacentHTML('beforebegin', '');
+      <span style="font-size:24px;font-weight:700;color:#9EE3EC">${r.points} pt</span></li>`).join('')
+    || '<li class="muted" style="font-size:22px">Deze week nog geen punten</li>';
+  const dc = d.darts_champ, dl = d.darts_leader;
+  if (dc || dl) $('ranking').insertAdjacentHTML('beforeend', `<li style="font-size:22px;margin-top:6px;color:#9EE3EC">
+      🎯 ${dc ? `Dartkampioen: <strong style="color:#fff">${esc(dc.name.split(' ')[0])}</strong>` : ''}${dc && dl ? ' · ' : ''}${dl ? `Koploper: <strong style="color:#fff">${esc(dl.name.split(' ')[0])}</strong> (${dl.wins} winst)` : ''}</li>`);
 
   buildSlides();
   paintSocial();

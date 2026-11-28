@@ -266,6 +266,73 @@ create table if not exists public.nominations (
   check (nominator <> nominee)
 );
 
+-- Een ronde loopt van vrijdag 17:00 tot vrijdag 17:00 (Nederlandse tijd).
+-- De code van een ronde is de datum van de vrijdag waarop hij eindigt, bijv. '2026-12-04'.
+create or replace function public.round_code(ts timestamptz default null) returns text
+language sql stable as $$
+  select to_char(case when l < date_trunc('week', l) + interval '4 days 17 hours'
+                      then date_trunc('week', l) + interval '4 days'
+                      else date_trunc('week', l) + interval '11 days' end, 'YYYY-MM-DD')
+  from (select coalesce(ts, now()) at time zone 'Europe/Amsterdam' as l) x
+$$;
+
+-- Nominaties tellen per ronde (en zijn elk 1 punt waard)
+alter table public.nominations alter column week set default public.round_code();
+
+-- Punten die een beheerder geeft (afval weggebracht, vaatwasser, enz.)
+create table if not exists public.points (
+  id         bigint generated always as identity primary key,
+  round      text not null default public.round_code(),
+  user_id    uuid not null references public.profiles on delete cascade,
+  amount     int  not null check (amount between -20 and 50 and amount <> 0),
+  reason     text not null default '' check (length(reason) <= 120),
+  awarded_by uuid not null references public.profiles on delete cascade default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index if not exists points_round on public.points (round);
+
+-- Darts: wie won van wie
+create table if not exists public.darts_games (
+  id         bigint generated always as identity primary key,
+  round      text not null default public.round_code(),
+  winner     uuid not null references public.profiles on delete cascade,
+  losers     uuid[] not null check (cardinality(losers) between 1 and 7),
+  created_by uuid not null references public.profiles on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (not (winner = any(losers)))
+);
+create index if not exists darts_round on public.darts_games (round);
+
+-- Stand van een ronde: punten van beheerders + 1 punt per nominatie
+create or replace function public.round_scores(r text)
+returns table (user_id uuid, name text, points bigint, tasks bigint, nominations bigint)
+language sql stable set search_path = public as $$
+  with s as (
+    select p.user_id as uid, p.amount as pts, 1 as task, 0 as nom from public.points p where p.round = r
+    union all
+    select n.nominee, 1, 0, 1 from public.nominations n where n.week = r)
+  select s.uid, pr.full_name, sum(s.pts), sum(s.task), sum(s.nom)
+  from s join public.profiles pr on pr.id = s.uid
+  where pr.active
+  group by s.uid, pr.full_name
+  having sum(s.pts) > 0
+  order by sum(s.pts) desc, sum(s.nom) desc, pr.full_name
+$$;
+
+-- Darts-stand van een ronde: meeste winstpartijen, daarna hoogste winstpercentage
+create or replace function public.round_darts(r text)
+returns table (user_id uuid, name text, wins bigint, played bigint)
+language sql stable set search_path = public as $$
+  with s as (
+    select g.winner as uid, 1 as w from public.darts_games g where g.round = r
+    union all
+    select unnest(g.losers), 0 from public.darts_games g where g.round = r)
+  select s.uid, pr.full_name, sum(s.w), count(*)
+  from s join public.profiles pr on pr.id = s.uid
+  group by s.uid, pr.full_name
+  order by sum(s.w) desc, sum(s.w)::numeric / count(*) desc, pr.full_name
+$$;
+
 -- ---------------------------------------------------------------------
 --  Ruimtes, reserveringen en koffie
 -- ---------------------------------------------------------------------
@@ -504,10 +571,31 @@ drop policy if exists "lezen" on public.nominations;
 create policy "lezen" on public.nominations for select to authenticated using (public.is_member());
 drop policy if exists "eigen deze week" on public.nominations;
 create policy "eigen deze week" on public.nominations for all to authenticated
-  using (nominator = auth.uid() and week = public.week_code())
-  with check (nominator = auth.uid() and week = public.week_code() and public.is_member());
+  using (nominator = auth.uid() and week = public.round_code())
+  with check (nominator = auth.uid() and week = public.round_code() and public.is_member());
 drop policy if exists "beheer" on public.nominations;
 create policy "beheer" on public.nominations for delete to authenticated using (public.is_admin());
+
+-- Punten: iedereen leest, alleen beheerders geven (niet aan zichzelf) of halen weg
+alter table public.points enable row level security;
+drop policy if exists "lezen" on public.points;
+create policy "lezen" on public.points for select to authenticated using (public.is_member());
+drop policy if exists "geven" on public.points;
+create policy "geven" on public.points for insert to authenticated
+  with check (public.is_admin() and awarded_by = auth.uid() and user_id <> auth.uid() and round = public.round_code());
+drop policy if exists "weghalen" on public.points;
+create policy "weghalen" on public.points for delete to authenticated using (public.is_admin());
+
+-- Darts: iedereen leest en registreert; eigen invoer (of beheerder) mag weg in de lopende ronde
+alter table public.darts_games enable row level security;
+drop policy if exists "lezen" on public.darts_games;
+create policy "lezen" on public.darts_games for select to authenticated using (public.is_member());
+drop policy if exists "registreren" on public.darts_games;
+create policy "registreren" on public.darts_games for insert to authenticated
+  with check (public.is_member() and created_by = auth.uid() and round = public.round_code());
+drop policy if exists "weghalen" on public.darts_games;
+create policy "weghalen" on public.darts_games for delete to authenticated
+  using (public.is_admin() or (created_by = auth.uid() and round = public.round_code()));
 
 -- Koffie: lezen en aanvragen; status alleen via coffee_advance()
 drop policy if exists "lezen" on public.coffee_requests;
@@ -556,15 +644,14 @@ begin
     'next_activity', (select jsonb_build_object('time', a.starts_at, 'title', a.title, 'location', a.location,
                  'going', (select count(*) from public.rsvps v where v.activity_id = a.id and v.answer = 'ja'))
                from public.activities a where a.starts_at > now() order by a.starts_at limit 1),
-    'ranking', (select coalesce(jsonb_agg(x order by x.votes desc, x.name), '[]') from (
-                 select p.full_name as name, count(*) as votes
-                 from public.nominations n join public.profiles p on p.id = n.nominee
-                 where n.week = public.week_code() group by p.full_name order by count(*) desc limit 5) x),
-    'last_winner', (select jsonb_build_object('name', p.full_name, 'votes', count(*),
-                   'reason', (select n2.reason from public.nominations n2 where n2.week = public.week_code(d - 7)
-                              and n2.nominee = p.id and n2.reason <> '' order by n2.created_at limit 1))
-                   from public.nominations n join public.profiles p on p.id = n.nominee
-                   where n.week = public.week_code(d - 7) group by p.id, p.full_name order by count(*) desc limit 1),
+    'ranking', (select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'points', x.points)), '[]')
+                from (select * from public.round_scores(public.round_code()) limit 5) x),
+    'last_winner', (select jsonb_build_object('name', x.name, 'points', x.points)
+                    from public.round_scores(public.round_code(now() - interval '7 days')) x limit 1),
+    'darts_champ', (select jsonb_build_object('name', x.name, 'wins', x.wins, 'played', x.played)
+                    from public.round_darts(public.round_code(now() - interval '7 days')) x where x.wins > 0 limit 1),
+    'darts_leader', (select jsonb_build_object('name', x.name, 'wins', x.wins, 'played', x.played)
+                    from public.round_darts(public.round_code()) x where x.wins > 0 limit 1),
     'birthdays', (select coalesce(jsonb_agg(jsonb_build_object('name', p.full_name, 'date', public.next_birthday(pp.birthday))
                    order by public.next_birthday(pp.birthday)), '[]')
                    from public.private_profiles pp join public.profiles p on p.id = pp.user_id

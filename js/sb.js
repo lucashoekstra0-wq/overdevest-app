@@ -18,6 +18,8 @@ function friendly(msg = '') {
   if (msg.includes('geen_dubbele_boeking')) return 'Deze ruimte is op dat moment al gereserveerd.';
   if (msg.includes('row-level security')) return 'Dit mag niet (meer). Is de sluitingstijd misschien verstreken?';
   if (msg.includes('nominations_check')) return 'Je kunt jezelf niet nomineren.';
+  if (msg.includes('darts_games_check')) return 'De winnaar kan niet ook verliezer zijn.';
+  if (msg.includes('points_amount_check')) return 'Kies tussen -20 en 50 punten (niet 0).';
   if (msg.includes('duplicate key')) return 'Dit heb je al gedaan.';
   return msg;
 }
