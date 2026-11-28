@@ -119,9 +119,9 @@ async function rooms(el, ctx) {
 }
 
 function bookSheet(roomList, roomId, done) {
+  // Standaard het huidige kwartier, zodat een reservering 'voor nu' direct ingaat (ook op de TV)
   const now = new Date();
-  const m = Math.ceil(now.getMinutes() / 15) * 15;
-  const startDefault = `${String(now.getHours() + (m === 60 ? 1 : 0)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const startDefault = `${String(now.getHours()).padStart(2, '0')}:${String(Math.floor(now.getMinutes() / 15) * 15).padStart(2, '0')}`;
   sheet(`<form><h2>Ruimte reserveren</h2>
     <label class="field" for="rm">Ruimte</label>
     <select class="input" id="rm" name="room">${roomList.map(r => `<option value="${r.id}" ${String(r.id) === String(roomId) ? 'selected' : ''}>${esc(r.name)} (${r.capacity} pers.)</option>`).join('')}</select>

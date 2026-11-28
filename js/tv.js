@@ -29,12 +29,15 @@ function clock() {
 setInterval(clock, 1000); clock();
 
 // ---- Gegevens uit de app ----
-let data = null, slides = [], slideIdx = 0, socialIdx = 0;
+let data = null, slides = [], slideIdx = 0, socialIdx = 0, clockSkew = 0;
 
 async function loadFeed() {
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/tv_feed`, { method: 'POST', headers, body: JSON.stringify({ k: key }) });
     if (!r.ok) throw new Error(r.status === 400 || r.status === 404 ? 'Ongeldige of verlopen TV-link. Vraag een nieuwe link aan via Beheer > TV-scherm.' : 'Geen verbinding');
+    // Klok van de TV kan afwijken: reken met de tijd van de server
+    const server = Date.parse(r.headers.get('date') || '');
+    if (!isNaN(server)) clockSkew = server - Date.now();
     data = await r.json();
     $('error').style.display = 'none';
     paint();
@@ -52,15 +55,16 @@ function paint() {
     : `${d.lunch_count} collega's eten mee`;
 
   // Ruimtes
-  const now = Date.now();
+  const now = Date.now() + clockSkew;
   $('rooms').innerHTML = (d.rooms || []).map(r => {
     // Status op basis van de reserveringen van vandaag, zodat het ook tussen twee verversingen klopt
     const list = (r.today || []).filter(b => new Date(b.end) > now);
     const cur = list.find(b => new Date(b.start) <= now);
     const next = list.find(b => new Date(b.start) > now);
-    const status = cur ? `bezet tot ${hm(cur.end)}` : next ? `vrij tot ${hm(next.start)}` : 'vrij';
+    const soon = !cur && next && new Date(next.start) - now <= 15 * 60000; // begint binnen 15 minuten
+    const status = cur ? `bezet tot ${hm(cur.end)}` : soon ? `gereserveerd vanaf ${hm(next.start)}` : next ? `vrij tot ${hm(next.start)}` : 'vrij';
     const upcoming = list.filter(b => b !== cur).slice(0, 2);
-    return `<li class="room" style="flex-wrap:wrap"><span class="dot" style="background:${cur ? '#E5482D' : '#0FA3B8'}"></span>
+    return `<li class="room" style="flex-wrap:wrap"><span class="dot" style="background:${cur ? '#E5482D' : soon ? '#F2A33A' : '#0FA3B8'}"></span>
       <span style="flex:1;font-size:26px;font-weight:700">${esc(r.name)}</span>
       <span style="font-size:22px;color:${cur ? '#C9D7E4' : '#9EE3EC'}">${status}</span>
       ${cur || upcoming.length ? `<span style="flex-basis:100%;padding-left:30px;font-size:20px;color:#C9D7E4;line-height:1.35">
@@ -208,4 +212,13 @@ setInterval(loadFeed, 20 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadFeed(); });
 setInterval(loadNews, 5 * 60 * 1000);
 // Elke nacht verversen zodat nieuwe versies van de pagina geladen worden
+// Nieuwe versie van het TV-scherm online gezet? Dan zelf herladen (elke 5 minuten controleren)
+let tvVersion = null;
+setInterval(async () => {
+  try {
+    const t = await (await fetch(new URL('./tv.js', import.meta.url), { cache: 'no-store' })).text();
+    if (tvVersion && t !== tvVersion) location.reload();
+    tvVersion = t;
+  } catch {}
+}, 5 * 60 * 1000);
 setInterval(() => { if (new Date().getHours() === 4 && new Date().getMinutes() === 0) location.reload(); }, 60 * 1000);
