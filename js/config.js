@@ -10,5 +10,5 @@ export const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdX
 export const ALLOWED_DOMAIN = 'overdevestadviseurs.nl';
 
 // Links naar jullie socials (worden getoond bij "Volg Overdevest")
-export const LINKEDIN_URL = 'https://www.linkedin.com/company/';
-export const INSTAGRAM_URL = 'https://www.instagram.com/';
+export const LINKEDIN_URL = 'https://www.linkedin.com/company/overdevestadviseurs/';
+export const INSTAGRAM_URL = 'https://www.instagram.com/overdevestadviseurs/';
