@@ -102,7 +102,7 @@ Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). 
 | **Collega van de week** | Punten per ronde (vrijdag 17:00 tot vrijdag 17:00). Beheerders geven punten voor klusjes (afval, vaatwasser, enz.), elke nominatie is 1 punt. Na vrijdag 17:00 staat de winnaar in de app en op de TV, plus een tussenstand voor collega van de maand. |
 | **Darts** | Iedereen kan een potje invoeren (winnaar + verliezers). Meeste overwinningen in de ronde = dartkampioen van de week. |
 | **Foto van de week** | Plaats een foto in de categorie *Foto van de week*. De foto met de meeste likes van de afgelopen 7 dagen komt op de TV. |
-| **LinkedIn & Instagram** | Beheerders zetten de nieuwste post neer via *Beheer*. Automatisch ophalen vraagt een koppeling met Meta en LinkedIn, die later kan worden toegevoegd. |
+| **LinkedIn & Instagram** | LinkedIn-posts komen elke 2 uur automatisch binnen via de RSS.app-feed. Beheerders kunnen ook zelf een post neerzetten via *Beheer*. Instagram staat uit (geen feed-link). |
 
 ## Privacy (AVG)
 - Alleen ingelogde collega's met een actief account zien gegevens. Dat wordt afgedwongen in de database (Row Level Security).
@@ -127,5 +127,5 @@ supabase/functions/nos/index.ts   NOS-nieuwsfeed
 ## Later uitbreiden
 - Pushmeldingen op de telefoon (bijvoorbeeld voor koffie of "jij dekt de tafel")
 - Koppeling met de Outlook-agenda voor de ruimtes
-- Kantoorquiz en dartklassement
-- LinkedIn en Instagram automatisch ophalen
+- Kantoorquiz
+- Instagram automatisch ophalen (via Behold, als iemand het Instagram-account kan koppelen)
