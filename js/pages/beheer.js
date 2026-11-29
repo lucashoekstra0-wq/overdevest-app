@@ -128,21 +128,29 @@ async function punten(el, ctx) {
 // ---------------- Ideeën ----------------
 const IDEA_STATUS = [['nieuw', 'Nieuw'], ['bekeken', 'Bekeken'], ['gepland', 'Gepland'], ['gedaan', 'Gedaan'], ['niet', 'Niet']];
 async function ideeen(el, ctx) {
-  const [ideas, people] = await Promise.all([q(sb.from('ideas').select('*').order('created_at', { ascending: false })), loadPeople()]);
+  const [ideas, people] = await Promise.all([q(sb.from('ideas').select('*, idea_votes(user_id)').order('created_at', { ascending: false })), loadPeople()]);
+  const total = Object.values(people).filter(p => p.active).length;
   el.innerHTML = `
-    <p class="section small muted">Ideeën uit de ideeënbox op Home. Alleen beheerders zien ze; de status is alleen voor jullie.</p>
+    <p class="section small muted">Ideeën uit de ideeënbox op Home. Alleen de directie ziet ze; de status is alleen voor jullie. Wil je weten of er animo is? Leg een idee voor: dan kan iedereen stemmen, zonder dat de naam van de indiener erbij staat.</p>
     ${ideas.map(i => `<section class="section card" style="margin-top:0;margin-bottom:10px;${i.status === 'nieuw' ? 'border:2px solid #E5482D' : ''}">
       <div class="small muted">${esc(people[i.author]?.full_name || 'Onbekend')} · ${esc(longDate(i.created_at))}</div>
       <p style="margin-top:6px;white-space:pre-wrap">${esc(i.body)}</p>
+      ${i.open || i.idea_votes?.length ? `<p class="small" style="margin-top:6px;font-weight:700;color:#0B7285">${i.open ? 'Voorgelegd' : 'Stemmen gesloten'} · ${i.idea_votes.length} van de ${total} collega's ${i.idea_votes.length === 1 ? 'vindt' : 'vinden'} het een goed idee</p>` : ''}
+      <button class="btn ${i.open ? 'ghost' : 'soft'} sm" data-open="${i.id}" data-v="${!i.open}" style="margin-top:10px">${i.open ? 'Stemmen sluiten' : 'Voorleggen aan collega\'s'}</button>
       <div class="chips" style="margin-top:10px;flex-wrap:wrap">
         ${IDEA_STATUS.map(([v, l]) => `<button class="chip" data-id="${i.id}" data-st="${v}" aria-pressed="${i.status === v}" style="min-height:34px;font-size:13px">${l}</button>`).join('')}
         <button class="iconbtn" data-delidea="${i.id}" aria-label="Idee verwijderen">${icon('trash', 18, '#5B6B7C')}</button>
       </div></section>`).join('') || '<section class="section card"><p class="empty">Nog geen ideeën gedeeld.</p></section>'}`;
   el.onclick = async (e) => {
-    const b = e.target.closest('[data-st], [data-delidea]');
+    const b = e.target.closest('[data-st], [data-delidea], [data-open]');
     if (!b) return;
     try {
       if (b.dataset.st) await q(sb.from('ideas').update({ status: b.dataset.st }).eq('id', b.dataset.id));
+      if (b.dataset.open) {
+        const open = b.dataset.v === 'true';
+        await q(sb.from('ideas').update(open ? { open, opened_at: new Date().toISOString() } : { open }).eq('id', b.dataset.open));
+        toast(open ? 'Voorgelegd: collega\'s kunnen nu stemmen op Home' : 'Stemmen gesloten');
+      }
       if (b.dataset.delidea && confirm('Dit idee verwijderen?')) await q(sb.from('ideas').delete().eq('id', b.dataset.delidea));
       ideeen(el, ctx);
     } catch (err) { toast(err.message, true); }

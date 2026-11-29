@@ -1,46 +1,57 @@
 # Versies
 
-Kleine verbeteringen verhogen het laatste cijfer, nieuwe onderdelen het middelste cijfer. Een 2.0 komt alleen bij echt grote veranderingen.
+Een nieuwe versie komt er alleen als er iets nieuws in de app zit. Verbeteringen en reparaties staan bij de eerstvolgende versie. Een 2.0 komt alleen bij echt grote veranderingen.
 
-## 1.5.2 (29 november 2026)
-- TV: LinkedIn-blok met grotere foto en een korte kop
-- Beheer: meerdere LinkedIn-feeds koppelen
+## 1.6.0 (29 november 2026)
+**Nieuw**
+- Stemmen op ideeën: de directie legt een idee voor en collega's laten weten of ze meedoen
 
-## 1.5.1 (29 november 2026)
-- TV: beide nieuwsbalken lopen even snel, bron staat links bij het label
-- TV: LinkedIn- en Instagram-posts blijven 2 maanden staan
+**Verbeteringen**
+- Meldingen: één schakelaar voor aan of uit
+- Ideeënbox: je idee gaat naar de directie
 
 ## 1.5.0 (29 november 2026)
-- TV: Installatie Radar met branchenieuws onder het NOS-nieuws (feeds in te stellen door beheerders)
-- TV: berichten uit de app in het midden; het LinkedIn-blok toont alleen LinkedIn en Instagram
+**Nieuw**
+- TV: Installatie Radar met branchenieuws onder het NOS-nieuws (feeds in te stellen door de directie)
+- TV: berichten uit de app in het midden
+- Beheer: meerdere LinkedIn-feeds koppelen
+
+**Verbeteringen**
+- TV: het LinkedIn-blok toont alleen LinkedIn en Instagram, met een grotere foto en posts van de laatste 2 maanden
 - TV: wie de tafel dekt en wie de airfryer doet staat bij Vandaag, ook als de beurt is overgenomen
 - TV: iconen in plaats van emoji’s, feestdagen alleen nog bij Deze week
+- TV: beide nieuwsbalken lopen even snel
 - Meldingen: gewoon aan of uit
 - Reparatie: ideeënbox, koffieverzoeken en nieuwe accounts konden niet worden opgeslagen
 
 ## 1.4.0 (29 november 2026)
+**Nieuw**
 - Pushmeldingen op je telefoon (koffie, lunchroulette, activiteiten, punten)
 - Lunchroulette loot automatisch; beurt overnemen levert punten op
-- Punten voor koffie brengen; beheerders stellen de puntwaardes in
-- Ideeënbox op Home (alleen beheerders lezen mee)
-- Beheerders kunnen een wachtwoord resetten
-- TV: deze week, feestdagen, weer, polls, dartstand en projectfoto's
+- Punten voor koffie brengen; de directie stelt de puntwaardes in
+- Ideeënbox op Home
+- Wachtwoord resetten door de directie
+- TV: deze week, feestdagen, weer, polls, dartstand en projectfoto’s
 - Korte gebruiksvoorwaarden bij de eerste keer
 
-## 1.3.1 (28 november 2026)
+## 1.3.0 (28 november 2026)
+**Nieuw**
+- LinkedIn-posts automatisch ophalen
+
+**Verbeteringen**
+- Reserveringen direct zichtbaar op de TV
 - Ruimtes reserveren vanaf vandaag (ook in het weekend)
 - Nieuw app-icoon
 
-## 1.3.0 (28 november 2026)
-- LinkedIn-posts automatisch ophalen
-- Reserveringen direct zichtbaar op de TV
-
 ## 1.2.0 (28 november 2026)
+**Nieuw**
 - Punten voor collega van de week
 - Darts bijhouden met weekwinnaar
 
 ## 1.1.0 (28 november 2026)
+**Nieuw**
 - Inloggen met wachtwoord, nieuwe accounts na goedkeuring
 
 ## 1.0.0 (28 november 2026)
+**Nieuw**
 - Eerste versie online

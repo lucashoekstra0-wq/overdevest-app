@@ -942,7 +942,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
---  Ideeënbox (alleen beheerders lezen mee; je ziet je eigen ideeën)
+--  Ideeënbox (alleen de directie leest mee; je ziet je eigen ideeën).
+--  De directie kan een idee voorleggen: dan ziet iedereen het (zonder naam) en kan stemmen.
 -- ---------------------------------------------------------------------
 create table if not exists public.ideas (
   id         bigint generated always as identity primary key,
@@ -953,13 +954,32 @@ create table if not exists public.ideas (
 );
 alter table public.ideas enable row level security;
 drop policy if exists "lezen" on public.ideas;
-create policy "lezen" on public.ideas for select to authenticated using (author = auth.uid() or public.is_admin());
+alter table public.ideas add column if not exists open boolean not null default false;
+alter table public.ideas add column if not exists opened_at timestamptz;
+create policy "lezen" on public.ideas for select to authenticated using (author = auth.uid() or public.is_admin() or (open and public.is_member()));
 drop policy if exists "delen" on public.ideas;
-create policy "delen" on public.ideas for insert to authenticated with check (author = auth.uid() and status = 'nieuw' and public.is_member());
+create policy "delen" on public.ideas for insert to authenticated with check (author = auth.uid() and status = 'nieuw' and not open and public.is_member());
 drop policy if exists "beheer" on public.ideas;
 create policy "beheer" on public.ideas for update to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "weghalen" on public.ideas;
 create policy "weghalen" on public.ideas for delete to authenticated using (author = auth.uid() or public.is_admin());
+
+-- Stemmen op voorgelegde ideeën: één stem per persoon per idee
+create table if not exists public.idea_votes (
+  idea_id    bigint not null references public.ideas on delete cascade,
+  user_id    uuid not null references public.profiles on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  primary key (idea_id, user_id)
+);
+alter table public.idea_votes enable row level security;
+drop policy if exists "lezen" on public.idea_votes;
+create policy "lezen" on public.idea_votes for select to authenticated using (public.is_member());
+drop policy if exists "stemmen" on public.idea_votes;
+create policy "stemmen" on public.idea_votes for insert to authenticated with check (
+  user_id = auth.uid() and public.is_member()
+  and exists (select 1 from public.ideas i where i.id = idea_id and i.open));
+drop policy if exists "intrekken" on public.idea_votes;
+create policy "intrekken" on public.idea_votes for delete to authenticated using (user_id = auth.uid());
 
 -- ---------------------------------------------------------------------
 --  Pushmeldingen
@@ -1016,7 +1036,7 @@ create trigger push_event after insert on public.activities for each row execute
 create trigger push_event after insert on public.polls for each row execute function public.push_event();
 create trigger push_event after insert on public.points for each row execute function public.push_event();
 create trigger push_event after insert on public.profiles for each row execute function public.push_event();
-create trigger push_event after insert on public.ideas for each row execute function public.push_event();
+create trigger push_event after insert or update of open on public.ideas for each row execute function public.push_event();
 
 -- ---------------------------------------------------------------------
 --  TV: foto's bij berichten van de laatste 30 dagen mogen zonder inloggen getoond worden

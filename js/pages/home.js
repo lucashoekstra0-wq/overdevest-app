@@ -11,7 +11,7 @@ export async function render(el, ctx) {
   const nowIso = new Date().toISOString();
   const endOfDay = new Date(); endOfDay.setHours(23, 59, 59);
 
-  const [push, ideas, settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow] = await Promise.all([
+  const [push, ideas, settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow, openIdeas] = await Promise.all([
     pushState().catch(() => 'niet'),
     q(sb.from('ideas').select('id, author, status').order('created_at', { ascending: false }).limit(200)),
     getSettings(),
@@ -22,7 +22,8 @@ export async function render(el, ctx) {
     q(sb.from('polls').select('id, question, closes_at, poll_options(id, label, sort), poll_votes(user_id, option_id)').or(`closes_at.is.null,closes_at.gt.${nowIso}`).order('created_at', { ascending: false }).limit(1)),
     q(sb.from('posts').select('id, author, category, body, created_at').order('created_at', { ascending: false }).limit(1)),
     q(sb.from('rooms').select('id, name').eq('active', true).order('sort')),
-    q(sb.from('bookings').select('room_id, ends_at').lte('starts_at', nowIso).gte('ends_at', nowIso))
+    q(sb.from('bookings').select('room_id, ends_at').lte('starts_at', nowIso).gte('ends_at', nowIso)),
+    q(sb.from('ideas').select('id, body, opened_at, idea_votes(user_id)').eq('open', true).order('opened_at', { ascending: false }))
   ]);
 
   const roomName = Object.fromEntries(rooms.map(r => [r.id, r.name]));
@@ -57,6 +58,7 @@ export async function render(el, ctx) {
   const holiday = holidayOn(new Date());
   if (holiday) items.unshift(`<li>${tile('gift')}<span><strong>Vandaag: ${esc(holiday)}</strong></span></li>`);
   const myIdeas = ideas.filter(i => i.author === me.id);
+  const votable = (openIdeas || []).map(i => ({ ...i, votes: (i.idea_votes || []).length, mine: (i.idea_votes || []).some(v => v.user_id === me.id) }));
   const newIdeas = me.is_admin ? ideas.filter(i => i.status === 'nieuw' && i.author !== me.id).length : 0;
   const askPush = (push === 'uit' || push === 'installeren') && !localStorage.getItem('pushLater');
 
@@ -106,12 +108,18 @@ export async function render(el, ctx) {
         <h2>Ideeënbox</h2>
         ${newIdeas ? `<a href="#/beheer?ideeen" class="small" style="font-weight:700;color:#C93A1F">${newIdeas} nieuw</a>` : ''}
       </div>
-      <p class="small muted" style="margin-top:4px">Idee voor kantoor of de app? Alleen de beheerders lezen het.</p>
+      <p class="small muted" style="margin-top:4px">Idee voor kantoor of de app? Je idee gaat naar de directie.</p>
       <form id="ideaForm" style="margin-top:10px">
         <textarea class="input" name="idea" rows="2" maxlength="1000" required placeholder="Bijv. een vaste borrel op de laatste vrijdag van de maand"></textarea>
         <button class="btn navy sm" type="submit" style="margin-top:8px">Idee delen</button>
         ${myIdeas.length ? `<span class="small muted" style="margin-left:8px">Je deelde ${myIdeas.length} ${myIdeas.length === 1 ? 'idee' : 'ideeën'}</span>` : ''}
       </form>
+      ${votable.length ? `<h3 style="margin-top:18px;font-size:16px">Stem mee</h3>
+        <p class="small muted" style="margin-top:2px">De directie wil weten of hier animo voor is.</p>
+        <ul class="list" style="margin-top:6px">${votable.map(i => `<li style="align-items:flex-start">
+          <p style="flex:1;margin:0;white-space:pre-wrap;font-size:15px">${esc(i.body)}</p>
+          <button class="chip" data-act="idea" data-id="${i.id}" aria-pressed="${i.mine}" style="min-height:36px;font-size:13px">${i.mine ? 'Ik doe mee' : 'Goed idee'} · ${i.votes}</button>
+        </li>`).join('')}</ul>` : ''}
     </section>
 
     ${lastPost.length ? `
@@ -129,7 +137,7 @@ export async function render(el, ctx) {
     if (body.length < 3) return toast('Schrijf je idee iets uitgebreider op.', true);
     try {
       await q(sb.from('ideas').insert({ body }));
-      toast('Bedankt! Je idee is gedeeld met de beheerders.');
+      toast('Bedankt! Je idee is naar de directie gestuurd.');
       render(el, ctx);
     } catch (err) { toast(err.message, true); }
   });
@@ -142,6 +150,12 @@ export async function render(el, ctx) {
       if (b.dataset.act === 'pushlater') { localStorage.setItem('pushLater', '1'); render(el, ctx); }
       if (b.dataset.act === 'presence') {
         await q(sb.from('presence').upsert({ user_id: me.id, day: today, status: b.dataset.v }));
+        render(el, ctx);
+      }
+      if (b.dataset.act === 'idea') {
+        const id = Number(b.dataset.id);
+        if (b.getAttribute('aria-pressed') === 'true') await q(sb.from('idea_votes').delete().eq('idea_id', id).eq('user_id', me.id));
+        else await q(sb.from('idea_votes').insert({ idea_id: id }));
         render(el, ctx);
       }
       if (b.dataset.act === 'vote') {

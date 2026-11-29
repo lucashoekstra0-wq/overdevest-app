@@ -1,6 +1,6 @@
 import { sb, q, loadPeople } from '../sb.js';
 import { esc, icon, ring, avatar, toast, sheet } from '../ui.js';
-import { pushState, enablePush, disablePush, testPush } from '../push.js';
+import { pushState, enablePush, disablePush } from '../push.js';
 import { VERSION, CHANGES } from '../version.js';
 import { TERMS } from '../app.js';
 
@@ -11,7 +11,7 @@ export async function render(el, ctx) {
     q(sb.from('private_profiles').select('birthday').eq('user_id', me.id).maybeSingle()),
     pushState().catch(() => 'niet')
   ]);
-  const pushText = { aan: 'Meldingen staan aan op dit apparaat.', uit: 'Meldingen staan uit op dit apparaat. Zet ze aan voor een seintje bij koffie, de lunchroulette, activiteiten en punten.', geblokkeerd: 'Meldingen zijn geblokkeerd. Zet ze aan via de instellingen van je telefoon of browser.', installeren: 'Op een iPhone werken meldingen alleen als de app op je beginscherm staat.', niet: 'Deze browser ondersteunt geen meldingen.' }[push];
+  const pushText = { aan: 'Aan: je krijgt een seintje bij koffie, de lunchroulette, activiteiten, punten en ideeën.', uit: 'Uit: je krijgt geen meldingen op dit apparaat.', geblokkeerd: 'Meldingen zijn geblokkeerd. Zet ze aan via de instellingen van je telefoon of browser.', installeren: 'Op een iPhone werken meldingen alleen als de app op je beginscherm staat.', niet: 'Deze browser ondersteunt geen meldingen.' }[push];
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -43,13 +43,11 @@ export async function render(el, ctx) {
     </form>
 
     <section class="section card">
-      <h2>Meldingen</h2>
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <h2>Meldingen</h2>
+        ${push === 'aan' || push === 'uit' ? `<button type="button" class="switch" role="switch" data-act="${push === 'aan' ? 'pushoff' : 'pushon'}" aria-checked="${push === 'aan'}" aria-label="Meldingen"></button>` : ''}
+      </div>
       <p class="small muted" style="margin-top:4px">${pushText}</p>
-      ${push === 'uit' ? '<button class="btn primary block" data-act="pushon" style="margin-top:12px">Meldingen aanzetten</button>' : ''}
-      ${push === 'aan' ? `<div class="grid2" style="margin-top:12px">
-          <button class="btn soft" data-act="pushtest">Testmelding</button>
-          <button class="btn ghost" data-act="pushoff">Uitzetten</button>
-        </div>` : ''}
     </section>
 
     ${!standalone ? `<section class="section card" style="border:1.5px dashed #0B7285">
@@ -87,8 +85,9 @@ export async function render(el, ctx) {
   });
   el.querySelector('#logout').addEventListener('click', () => sb.auth.signOut());
   el.querySelector('#news').addEventListener('click', () => sheet(`<div><h2>Wat is er nieuw?</h2>
-    ${CHANGES.map(([v, d, list]) => `<h3 style="margin-top:14px;font-size:16px">Versie ${v} <span class="small muted" style="font-weight:400">· ${d}</span></h3>
-      <ul style="padding-left:18px;margin:6px 0 0;font-size:14px">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}
+    ${CHANGES.map(c => `<h3 style="margin-top:14px;font-size:16px">Versie ${c.v} <span class="small muted" style="font-weight:400">· ${c.date}</span></h3>
+      ${c.nieuw.length ? `<p class="small" style="margin:6px 0 0;font-weight:700">Nieuw</p><ul style="padding-left:18px;margin:2px 0 0;font-size:14px">${c.nieuw.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${c.beter.length ? `<p class="small" style="margin:6px 0 0;font-weight:700">Verbeteringen</p><ul style="padding-left:18px;margin:2px 0 0;font-size:14px">${c.beter.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`).join('')}
     <button class="btn ghost block" type="button" data-close style="margin-top:16px">Sluiten</button></div>`));
   el.querySelector('#terms').addEventListener('click', () => sheet(`<div><h2>Gebruiksvoorwaarden</h2><div style="font-size:14px;margin-top:8px">${TERMS}</div>
     <button class="btn ghost block" type="button" data-close style="margin-top:16px">Sluiten</button></div>`));
@@ -110,8 +109,7 @@ export async function render(el, ctx) {
       b.disabled = true;
       if (b.dataset.act === 'pushon') { await enablePush(me.id); toast('Meldingen staan aan'); }
       if (b.dataset.act === 'pushoff') { await disablePush(); toast('Meldingen staan uit'); }
-      if (b.dataset.act === 'pushtest') { await testPush(); toast('Testmelding verstuurd'); }
-      if (b.dataset.act !== 'pushtest') render(el, ctx);
+      render(el, ctx);
     } catch (err) { toast(err.message, true); }
     b.disabled = false;
   };

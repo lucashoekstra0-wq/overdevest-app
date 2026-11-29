@@ -111,7 +111,7 @@ export const TERMS = `
   <p>De Overdevest App is er voor collega's van Overdevest Adviseurs: lunch, koffie, ruimtes, activiteiten en wat er verder op kantoor speelt.</p>
   <ul style="padding-left:18px;margin:10px 0;display:flex;flex-direction:column;gap:6px">
     <li><strong>Wat we bewaren:</strong> je naam en werkadres, en wat je zelf invult (aanwezigheid, lunch, reserveringen, berichten, foto's, punten). Je verjaardag alleen als je die invult.</li>
-    <li><strong>Wie het ziet:</strong> alleen collega's met een goedgekeurd account. Op het TV-scherm in de kantine staan alleen voornamen. Ideeën uit de ideeënbox lezen alleen de beheerders.</li>
+    <li><strong>Wie het ziet:</strong> alleen collega's met een goedgekeurd account. Op het TV-scherm in de kantine staan alleen voornamen. Ideeën uit de ideeënbox leest alleen de directie. Legt de directie een idee voor aan collega's om te stemmen, dan staat jouw naam er niet bij.</li>
     <li><strong>Netjes gebruiken:</strong> deel geen vertrouwelijke informatie van klanten of projecten en plaats alleen foto's waarvoor dat mag. Wees respectvol; beheerders kunnen berichten weghalen.</li>
     <li><strong>Meldingen:</strong> je zet ze zelf aan of uit, via je profiel.</li>
     <li><strong>Uit dienst:</strong> dan wordt je account uitgezet. Wil je dat je gegevens verwijderd worden, vraag het een beheerder.</li>

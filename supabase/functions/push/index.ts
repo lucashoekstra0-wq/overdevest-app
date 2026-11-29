@@ -108,6 +108,15 @@ async function events(table: string, op: string, id: string): Promise<Msg[]> {
   if (table === 'ideas') {
     const { data: i } = await db.from('ideas').select('*, profiles(full_name)').eq('id', id).maybeSingle();
     if (!i) return [];
+    if (op === 'UPDATE') {
+      // De directie legt een idee voor: iedereen mag stemmen
+      if (!i.open) return [];
+      const to = (await members(i.author)).map((m) => m.id);
+      return [
+        { key: `idee-open:${id}`, to, pref: 'beheer', title: 'Stem mee op een idee', body: i.body.slice(0, 140), url: '#/' },
+        { key: `idee-open-auteur:${id}`, to: [i.author], pref: 'beheer', title: 'Je idee wordt voorgelegd', body: 'De directie vraagt collega\'s om te stemmen op je idee.', url: '#/' },
+      ];
+    }
     const to = (await members(i.author)).filter((m) => m.is_admin).map((m) => m.id);
     return [{ key: `idee:${id}`, to, pref: 'beheer', title: `Nieuw idee van ${first(i.profiles?.full_name)}`, body: i.body.slice(0, 140), url: '#/beheer' }];
   }
