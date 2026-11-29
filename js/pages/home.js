@@ -1,5 +1,5 @@
 import { sb, q, personName } from '../sb.js';
-import { esc, icon, ring, avatar, ymd, hm, isoDow, cap, longDate, ago, toast, sheet } from '../ui.js';
+import { esc, icon, ring, avatar, ymd, hm, isoDow, cap, longDate, ago, toast, sheet, keepScroll } from '../ui.js';
 import { getSettings } from './shared.js';
 import { pushState, enablePush } from '../push.js';
 import { holidayOn } from '../holidays.js';
@@ -11,7 +11,8 @@ export async function render(el, ctx) {
   const nowIso = new Date().toISOString();
   const endOfDay = new Date(); endOfDay.setHours(23, 59, 59);
 
-  const [push, ideas, settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow, openIdeas] = await Promise.all([
+  const restore = keepScroll(el);
+  const [push, ideas, settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow, openIdeas, notice] = await Promise.all([
     pushState().catch(() => 'niet'),
     q(sb.from('ideas').select('id, author, status').order('created_at', { ascending: false }).limit(200)),
     getSettings(),
@@ -23,7 +24,8 @@ export async function render(el, ctx) {
     q(sb.from('posts').select('id, author, category, body, created_at').order('created_at', { ascending: false }).limit(1)),
     q(sb.from('rooms').select('id, name').eq('active', true).order('sort')),
     q(sb.from('bookings').select('room_id, ends_at').lte('starts_at', nowIso).gte('ends_at', nowIso)),
-    q(sb.from('ideas').select('id, body, opened_at, idea_votes(user_id)').eq('open', true).order('opened_at', { ascending: false }))
+    q(sb.from('ideas').select('id, body, opened_at, idea_votes(user_id)').eq('open', true).order('opened_at', { ascending: false })),
+    q(sb.from('posts').select('id, body, created_at').eq('category', 'mededeling').gt('created_at', new Date(Date.now() - 14 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(1))
   ]);
 
   const roomName = Object.fromEntries(rooms.map(r => [r.id, r.name]));
@@ -73,6 +75,11 @@ export async function render(el, ctx) {
       ${!status ? '<p class="small muted" style="margin-top:6px">Laat even weten waar je bent. Dat helpt de lunchroulette.</p>' : ''}` : ''}
     </section>
 
+    ${notice.length ? `<a href="#/social" class="section card" style="display:block;text-decoration:none;border-left:6px solid #E5482D">
+      <div class="eyebrow" style="color:#C93A1F">Mededeling van de directie · ${ago(notice[0].created_at)}</div>
+      <p style="margin-top:6px;font-size:15px;white-space:pre-wrap">${esc(notice[0].body.slice(0, 280))}${notice[0].body.length > 280 ? '…' : ''}</p>
+    </a>` : ''}
+
     <section class="section hero" style="padding-bottom:10px">
       ${ring('right:-70px;top:-64px;width:150px;height:170px;border-width:20px;border-color:#E5482D;border-radius:40px')}
       ${ring('right:-30px;bottom:-60px;width:90px;height:100px;border-width:14px;border-color:#0FA3B8;border-radius:28px')}
@@ -81,12 +88,12 @@ export async function render(el, ctx) {
     </section>
 
     <h2 class="section-title">Snel regelen</h2>
-    <section class="section grid2" style="margin-top:0">
+    <section class="section grid2" style="margin-top:0;grid-auto-rows:1fr">
       ${quick('#/lunch', 'lunch', '#C93A1F', '#FDECE8', 'Lunch bestellen',
         myOrder ? (myOrder.joins ? 'Je eet mee ✓' : 'Je eet niet mee') : workday ? (snackDay ? `Snacks! Sluit ${deadline}` : `Sluit ${deadline}`) : 'Volgende werkdag', !myOrder && workday)}
       ${quick('#/koffie', 'coffee', '#0B7285', '#E3F5F8', 'Koffie aanvragen', ctx.pendingCoffee ? `${ctx.pendingCoffee} open verzoek${ctx.pendingCoffee > 1 ? 'en' : ''}` : 'Naar je vergadering')}
       ${quick('#/agenda', 'room', '#0B2E4F', '#E6EBF0', 'Ruimte boeken', freeRoom ? `${esc(freeRoom.name)} nu vrij` : 'Alles bezet')}
-      <button class="card" data-act="shop" style="border:0;text-align:left;display:flex;flex-direction:column;gap:10px;min-height:96px;padding:14px">
+      <button class="card" data-act="shop" style="border:0;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;gap:10px;min-height:96px;height:100%;width:100%;padding:14px;margin:0;font:inherit;color:inherit">
         <span style="width:40px;height:40px;border-radius:12px;background:#FFF2D6;display:flex;align-items:center;justify-content:center">${icon('cart', 20, '#8A5A00')}</span>
         <span><strong style="display:block;font-size:15px">Iets is op</strong><span class="small muted">Op de boodschappenlijst</span></span>
       </button>
@@ -130,6 +137,7 @@ export async function render(el, ctx) {
         <p style="margin-top:4px;font-size:15px">${esc(lastPost[0].body.slice(0, 160))}${lastPost[0].body.length > 160 ? '…' : ''}</p></div>
       </article>` : ''}
   `;
+  restore();
 
   el.querySelector('#ideaForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -185,7 +193,7 @@ function tile(name, orange = false) {
 }
 
 function quick(href, ic, color, bg, title, sub, alert = false) {
-  return `<a href="${href}" class="card" style="text-decoration:none;display:flex;flex-direction:column;gap:10px;min-height:96px;padding:14px">
+  return `<a href="${href}" class="card" style="text-decoration:none;display:flex;flex-direction:column;gap:10px;min-height:96px;height:100%;padding:14px;margin:0">
     <span style="width:40px;height:40px;border-radius:12px;background:${bg};display:flex;align-items:center;justify-content:center">${icon(ic, 20, color)}</span>
     <span><strong style="display:block;font-size:15px">${title}</strong><span class="small" style="color:${alert ? '#C93A1F' : '#5B6B7C'};font-weight:${alert ? 600 : 400}">${sub}</span></span></a>`;
 }

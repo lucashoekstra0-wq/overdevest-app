@@ -1,12 +1,14 @@
 import { sb, q, personName, photoUrls, uploadPhoto } from '../sb.js';
-import { esc, icon, ring, avatar, ago, cap, ymd, toast, sheet, fromYmd, longDate } from '../ui.js';
+import { esc, icon, ring, avatar, ago, cap, ymd, toast, sheet, fromYmd, longDate, keepScroll } from '../ui.js';
 import { LINKEDIN_URL, INSTAGRAM_URL } from '../config.js';
 
-const CATS = [['alles', 'Alles'], ['online', 'LinkedIn & Insta'], ['foto', 'Foto van de week'], ['projecten', 'Projecten'], ['kantoor', 'Kantoor'], ['activiteiten', 'Activiteiten'], ['algemeen', 'Algemeen']];
+const CATS = [['alles', 'Alles'], ['online', 'LinkedIn & Insta'], ['mededeling', 'Mededelingen'], ['projecten', 'Projecten'], ['kantoor', 'Kantoor'], ['activiteiten', 'Activiteiten']];
+const CAT_LABEL = { mededeling: 'Mededeling', projecten: 'Project', kantoor: 'Kantoor', activiteiten: 'Activiteit', algemeen: 'Kantoor', foto: 'Kantoor' };
 let cat = 'alles';
 
 export async function render(el, ctx) {
   const me = ctx.me;
+  const restore = keepScroll(el);
   let postsQ = sb.from('posts').select('*, likes(user_id), comments(id)').order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(40);
   if (!['alles', 'online'].includes(cat)) postsQ = postsQ.eq('category', cat);
 
@@ -22,9 +24,6 @@ export async function render(el, ctx) {
   const pinned = posts.filter(p => p.pinned);
   const rest = posts.filter(p => !p.pinned);
 
-  // Foto van de week: meeste likes in de afgelopen 7 dagen
-  const weekAgo = Date.now() - 7 * 86400000;
-  const fotoRank = posts.filter(p => p.category === 'foto' && new Date(p.created_at) > weekAgo).sort((a, b) => b.likes.length - a.likes.length)[0];
 
   el.innerHTML = `
     <section class="page-head"><h1>Social</h1></section>
@@ -40,7 +39,7 @@ export async function render(el, ctx) {
         <div class="row" style="gap:8px;flex-wrap:wrap">
           <label class="sr-only" for="cat">Categorie</label>
           <select class="input" id="cat" name="category" style="flex:1;min-width:140px">
-            ${CATS.slice(2).map(([v, l]) => `<option value="${v}" ${v === (['alles', 'online'].includes(cat) ? 'algemeen' : cat) ? 'selected' : ''}>${l}</option>`).join('')}
+            ${CATS.slice(2).filter(([v]) => v !== 'mededeling' || me.is_admin).map(([v, l]) => `<option value="${v}" ${v === (['alles', 'online'].includes(cat) || (cat === 'mededeling' && !me.is_admin) ? 'kantoor' : cat) ? 'selected' : ''}>${v === 'mededeling' ? 'Mededeling van de directie' : l}</option>`).join('')}
           </select>
           <label class="btn soft sm" style="background:#FDECE8;color:#C93A1F">${icon('camera', 18, '#C93A1F')}Foto
             <input type="file" name="photo" accept="image/*" class="sr-only" id="photo"></label>
@@ -67,13 +66,14 @@ export async function render(el, ctx) {
       ${cat === 'online' && !latest.length ? `<div class="card"><p class="empty">Nog geen posts toegevoegd. Beheerders kunnen de laatste LinkedIn- en Instagram-post toevoegen via Beheer.</p>
         <div class="row" style="gap:8px;margin-top:8px"><a class="btn ghost sm" href="${esc(LINKEDIN_URL)}" target="_blank" rel="noopener">LinkedIn</a><a class="btn ghost sm" href="${esc(INSTAGRAM_URL)}" target="_blank" rel="noopener">Instagram</a></div></div>` : ''}
 
-      ${cat === 'foto' ? `<div class="card" style="background:#FDECE8"><strong>Foto van de week</strong><p class="small" style="margin-top:4px">Plaats een foto in deze categorie. De foto met de meeste likes van de afgelopen 7 dagen wint en komt op de TV.</p></div>` : ''}
+      ${cat === 'mededeling' && !posts.length ? '<div class="card"><p class="empty">Nog geen mededelingen. Mededelingen van de directie komen bovenaan Home en op de TV.</p></div>' : ''}
 
-      ${rest.map(p => postCard(p, me, urls, false, fotoRank && p.id === fotoRank.id && p.likes.length > 0)).join('')}
-      ${cat !== 'online' && !posts.length ? '<div class="card"><p class="empty">Nog geen berichten. Wees de eerste!</p></div>' : ''}
+      ${rest.map(p => postCard(p, me, urls, false)).join('')}
+      ${!['online', 'mededeling'].includes(cat) && !posts.length ? '<div class="card"><p class="empty">Nog geen berichten. Wees de eerste!</p></div>' : ''}
     </div>
     <div style="height:24px"></div>
   `;
+  restore();
 
   const form = el.querySelector('#composer');
   const body = form.querySelector('#body');
@@ -103,9 +103,15 @@ export async function render(el, ctx) {
     try {
       if (b.dataset.act === 'cat') { cat = b.dataset.v; render(el, ctx); }
       if (b.dataset.act === 'like') {
-        if (b.getAttribute('aria-pressed') === 'true') await q(sb.from('likes').delete().eq('post_id', id).eq('user_id', me.id));
-        else await q(sb.from('likes').insert({ post_id: id, user_id: me.id }));
-        render(el, ctx);
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.disabled = true;
+        if (on) await q(sb.from('likes').insert({ post_id: id, user_id: me.id }));
+        else await q(sb.from('likes').delete().eq('post_id', id).eq('user_id', me.id));
+        const p = posts.find(x => x.id === id);
+        if (p) p.likes = on ? [...p.likes, { user_id: me.id }] : p.likes.filter(l => l.user_id !== me.id);
+        const tmp = document.createElement('div');
+        tmp.innerHTML = postCard(p, me, urls, p.pinned);
+        b.replaceWith(tmp.querySelector('[data-act="like"]'));
       }
       if (b.dataset.act === 'comments') commentsSheet(id, me, () => render(el, ctx));
       if (b.dataset.act === 'pin') { await q(sb.from('posts').update({ pinned: b.dataset.v !== 'true' }).eq('id', id)); render(el, ctx); }
@@ -120,17 +126,17 @@ export async function render(el, ctx) {
   };
 }
 
-function postCard(p, me, urls, pinned, isPhotoLeader = false) {
+function postCard(p, me, urls, pinned) {
   const liked = p.likes.some(l => l.user_id === me.id);
   const canEdit = p.author === me.id || me.is_admin;
   const img = p.image_path && urls[p.image_path];
   return `<article class="card" style="padding:0;overflow:hidden;${pinned ? 'background:#0B2E4F;color:#fff' : ''}">
-    ${pinned ? `<div class="eyebrow row" style="gap:6px;color:#9EE3EC;padding:14px 16px 0">${icon('pin', 14, '#9EE3EC')}Vastgezet · ${esc(cap(p.category))}</div>` : ''}
-    ${isPhotoLeader ? `<div class="eyebrow" style="color:#C93A1F;padding:14px 16px 0">${icon('trophy', 14, '#C93A1F')} Foto van de week</div>` : ''}
+    ${pinned ? `<div class="eyebrow row" style="gap:6px;color:#9EE3EC;padding:14px 16px 0">${icon('pin', 14, '#9EE3EC')}Vastgezet · ${esc(CAT_LABEL[p.category] || cap(p.category))}</div>` : ''}
+    ${p.category === 'mededeling' && !pinned ? `<div class="eyebrow" style="color:#C93A1F;padding:14px 16px 0">Mededeling van de directie</div>` : ''}
     <div class="row" style="padding:14px 16px 0;align-items:flex-start">
-      ${avatar(p.author, personName(p.author), 'md')}
+      ${p.category === 'mededeling' ? avatar('directie', 'Directie', 'md') : avatar(p.author, personName(p.author), 'md')}
       <div style="flex:1;min-width:0">
-        <div style="font-size:14px"><strong>${esc(personName(p.author))}</strong> <span style="opacity:.75">· ${esc(cap(p.category))} · ${ago(p.created_at)}</span></div>
+        <div style="font-size:14px"><strong>${esc(p.category === 'mededeling' ? 'Directie' : personName(p.author))}</strong> <span style="opacity:.75">· ${esc(CAT_LABEL[p.category] || cap(p.category))} · ${ago(p.created_at)}</span></div>
         ${p.body ? `<p style="margin-top:4px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere">${esc(p.body)}</p>` : ''}
       </div>
     </div>

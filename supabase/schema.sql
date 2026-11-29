@@ -216,16 +216,26 @@ create table if not exists public.posts (
   created_at timestamptz not null default now()
 );
 
+-- Categorieën: 'algemeen' en 'foto' bestaan nog voor oude berichten; 'mededeling' is alleen voor de directie
+alter table public.posts drop constraint if exists posts_category_check;
+alter table public.posts add constraint posts_category_check
+  check (category in ('algemeen', 'projecten', 'kantoor', 'activiteiten', 'foto', 'mededeling'));
+alter table public.posts alter column category set default 'kantoor';
+
 create or replace function public.guard_post() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_admin() and new.pinned is distinct from old.pinned then
+  if public.is_admin() then return new; end if;
+  if new.category = 'mededeling' and (tg_op = 'INSERT' or old.category is distinct from 'mededeling') then
+    raise exception 'Alleen de directie kan een mededeling plaatsen';
+  end if;
+  if tg_op = 'UPDATE' and new.pinned is distinct from old.pinned then
     new.pinned := old.pinned;
   end if;
   return new;
 end $$;
 drop trigger if exists guard_post on public.posts;
-create trigger guard_post before update on public.posts
+create trigger guard_post before insert or update on public.posts
   for each row execute function public.guard_post();
 
 create table if not exists public.likes (
@@ -677,11 +687,6 @@ begin
                    from public.private_profiles pp join public.profiles p on p.id = pp.user_id
                    where pp.birthday is not null and p.active and p.show_birthday
                      and public.next_birthday(pp.birthday) <= d + 2),
-    'photo_of_week', (select jsonb_build_object('name', p.full_name, 'body', po.body,
-                   'likes', (select count(*) from public.likes l where l.post_id = po.id))
-                   from public.posts po join public.profiles p on p.id = po.author
-                   where po.category = 'foto' and po.created_at > now() - interval '7 days'
-                   order by (select count(*) from public.likes l where l.post_id = po.id) desc, po.created_at desc limit 1),
     -- LinkedIn/Instagram van de laatste 2 maanden (nieuwste eerst)
     'social', (select coalesce(jsonb_agg(h), '[]') from (
                  select platform, url, body, image_url, posted_on
@@ -693,7 +698,7 @@ begin
                         (select count(*) from public.likes l where l.post_id = po.id) as likes
                  from public.posts po join public.profiles p on p.id = po.author
                  where po.created_at > now() - interval '14 days' and (po.image_path is not null or length(po.body) > 0)
-                 order by po.pinned desc, po.created_at desc limit 6) x),
+                 order by (po.category = 'mededeling') desc, po.pinned desc, po.created_at desc limit 6) x),
     -- Komende 7 dagen: activiteiten en verjaardagen
     'week', (select coalesce(jsonb_agg(x order by x.at), '[]') from (
                  select a.starts_at as at, 'activiteit' as kind, a.title, a.location,

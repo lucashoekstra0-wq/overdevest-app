@@ -234,7 +234,7 @@ function buildSlides(now) {
   });
 
   // Berichten uit de app (Social), voor updates aan iedereen
-  const CAT = { algemeen: 'Algemeen', projecten: 'Project', kantoor: 'Kantoor', activiteiten: 'Activiteit', foto: 'Foto' };
+  const CAT = { algemeen: 'Kantoor', projecten: 'Project', kantoor: 'Kantoor', activiteiten: 'Activiteit', foto: 'Kantoor', mededeling: 'Mededeling' };
   (d.posts || []).slice(0, 4).forEach(p => {
     if (p.image_path) loadPhoto(p.image_path);
     const img = p.image_path ? photoCache.get(p.image_path) : '';
@@ -243,7 +243,7 @@ function buildSlides(now) {
       ${hasImg ? `<img src="${esc(img)}" alt="" style="width:50%;object-fit:cover;border-radius:24px;flex-shrink:0">` : ''}
       <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;position:relative">
         ${hasImg ? '' : '<span class="ring" style="right:-110px;top:-110px;width:300px;height:330px;border-width:48px;border-color:#0FA3B8;border-radius:80px"></span>'}
-        <div class="eyebrow" style="position:relative;color:#C93A1F">${esc(CAT[p.category] || 'Bericht')} · ${esc(p.name)}</div>
+        <div class="eyebrow" style="position:relative;color:#C93A1F">${p.category === 'mededeling' ? 'Mededeling van de directie' : `${esc(CAT[p.category] || 'Bericht')} · ${esc(p.name)}`}</div>
         <div class="clamp" style="position:relative;-webkit-line-clamp:${hasImg ? 9 : 6};font-size:${hasImg ? 34 : 52}px;font-weight:600;line-height:1.25;margin-top:14px">${esc(p.body || '')}</div>
         <div class="sub" style="position:relative;color:#4A5A6B;font-size:24px">Bekijk en reageer in de app${p.likes ? ` · ${p.likes} likes` : ''}</div>
       </div></div>`);
@@ -258,15 +258,6 @@ function buildSlides(now) {
       <div class="big" style="position:relative">${esc(firstName(b.name))} is<br>${today ? 'vandaag' : 'binnenkort'} jarig</div>
       <div class="sub" style="position:relative">Feliciteer in de app</div></div>`);
   });
-
-  if (d.photo_of_week) {
-    const p = d.photo_of_week;
-    slides.push(`<div class="slide" style="background:#fff;color:#0B2E4F">
-      <span class="ring" style="right:-60px;top:-70px;width:300px;height:330px;border-width:48px;border-color:#E5482D;border-radius:80px"></span>
-      <div class="eyebrow" style="position:relative;color:#C93A1F">Foto van de week</div>
-      <div class="big" style="position:relative">${esc(firstName(p.name))}</div>
-      <div class="sub" style="position:relative;color:#4A5A6B">${esc((p.body || '').slice(0, 90))} · ${p.likes} likes · bekijk in de app</div></div>`);
-  }
 
   if (!slides.length) {
     slides.push(`<div class="slide" style="background:#123A60">

@@ -5,10 +5,14 @@ Een nieuwe versie komt er alleen als er iets nieuws in de app zit. Verbeteringen
 ## 1.6.0 (29 november 2026)
 **Nieuw**
 - Stemmen op ideeën: de directie legt een idee voor en collega's laten weten of ze meedoen
+- Mededelingen van de directie: bovenaan Home, bij Social en op de TV
 
 **Verbeteringen**
 - Meldingen: één schakelaar voor aan of uit
 - Ideeënbox: je idee gaat naar de directie
+- Social en Beheer: de pagina springt niet meer naar boven na een like, reactie of andere tab
+- Social: Foto van de week en Algemeen zijn weg
+- Home: de vakjes bij Snel regelen zijn even groot
 
 ## 1.5.0 (29 november 2026)
 **Nieuw**

@@ -8,15 +8,24 @@ export async function render(el, ctx) {
   const want = location.hash.split('?')[1];
   if (want && ['mensen', 'punten', 'ideeen', 'lunch', 'ruimtes', 'social', 'tv'].includes(want)) { tab = want; history.replaceState(null, '', '#/beheer'); }
   el.innerHTML = `
-    <section class="page-head"><h1>Beheer</h1><p>Alleen zichtbaar voor beheerders</p></section>
+    <section class="page-head"><h1>Beheer</h1><p>Alleen zichtbaar voor de directie</p></section>
     <div class="chips scroll" role="tablist">
       ${[['mensen', 'Medewerkers'], ['punten', 'Punten'], ['ideeen', 'Ideeën'], ['lunch', 'Lunch'], ['ruimtes', 'Ruimtes'], ['social', 'LinkedIn & Insta'], ['tv', 'TV-scherm']].map(([v, l]) =>
         `<button class="chip" role="tab" data-tab="${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}
     </div>
     <div id="sub"><div class="loading">Laden…</div></div>`;
-  el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; render(el, ctx); }));
   const sub = el.querySelector('#sub');
   const views = { mensen, punten, ideeen, lunch, ruimtes, social, tv };
+  // Bij een andere tab alleen de inhoud vervangen: de knoppenbalk blijft staan (en springt niet terug)
+  el.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', async () => {
+    if (tab === b.dataset.tab) return;
+    tab = b.dataset.tab;
+    el.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tab === tab));
+    sub.style.minHeight = sub.offsetHeight + 'px';
+    sub.onclick = null; sub.onchange = null; sub.oninput = null; sub.onsubmit = null;
+    try { await views[tab](sub, ctx); } catch (err) { toast(err.message, true); }
+    sub.style.minHeight = '';
+  }));
   await views[tab](sub, ctx);
 }
 

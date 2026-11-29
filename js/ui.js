@@ -133,3 +133,19 @@ const P = {
 export function icon(name, size = 22, color = 'currentColor', extra = '') {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[name] || ''}</svg>`;
 }
+
+// Bewaart de scrollpositie (ook van filterknoppen die opzij scrollen) terwijl een pagina opnieuw wordt getekend,
+// zodat de pagina niet naar boven springt na een like, reactie of filterkeuze.
+export function keepScroll(el) {
+  const y = window.scrollY;
+  const xs = [...el.querySelectorAll('.chips.scroll')].map(c => c.scrollLeft);
+  if (y > 0) el.style.minHeight = el.offsetHeight + 'px';
+  return () => {
+    el.querySelectorAll('.chips.scroll').forEach((c, i) => { if (xs[i]) c.scrollLeft = xs[i]; });
+    if (y <= 0) return;
+    window.scrollTo(0, y);
+    const waiting = [...el.querySelectorAll('img')].filter(i => !i.complete)
+      .map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); }));
+    Promise.race([Promise.all(waiting), new Promise(r => setTimeout(r, 2500))]).then(() => { el.style.minHeight = ''; });
+  };
+}
