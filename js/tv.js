@@ -161,13 +161,18 @@ function paintSocial() {
   }
   const p = socialItems[socialIdx % socialItems.length];
   const li = p.kind === 'linkedin';
+  // De eerste 6 woorden groot als kop, de rest klein (hoeft niet van afstand leesbaar)
+  const words = String(p.body || '').trim().split(/\s+/).filter(Boolean);
+  const head = words.slice(0, 6).join(' ') + (words.length > 6 ? '…' : '');
+  const rest = words.slice(6).join(' ');
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="eyebrow" style="color:#0B7285">Volg Overdevest</div>
       <span style="font-size:20px;font-weight:700;color:#fff;border-radius:14px;padding:6px 14px;background:${li ? '#0B2E4F' : '#C93A1F'}">${li ? 'LinkedIn' : 'Instagram'}</span>
     </div>
-    ${p.img ? `<img src="${esc(p.img)}" alt="" style="height:40%;min-height:0;width:100%;object-fit:cover;margin-top:14px;border-radius:18px;flex-shrink:0">` : ''}
-    <div class="clamp" style="-webkit-line-clamp:${p.img ? 6 : 12};font-size:23px;font-weight:500;line-height:1.35;margin-top:14px;min-height:0">${esc(p.body || '')}</div>`;
+    ${p.img ? `<img src="${esc(p.img)}" alt="" style="flex:1;min-height:0;width:100%;object-fit:cover;margin-top:14px;border-radius:18px">` : ''}
+    <div style="font-size:26px;font-weight:700;line-height:1.25;margin-top:14px;flex-shrink:0">${esc(head)}</div>
+    ${rest ? `<div class="clamp" style="-webkit-line-clamp:${p.img ? 2 : 10};font-size:17px;font-weight:500;line-height:1.4;color:#4A5A6B;margin-top:6px;flex-shrink:0">${esc(rest)}</div>` : ''}`;
 }
 
 // Foto's bij berichten uit de app (privé opslag; de TV mag foto's van de laatste 30 dagen zien)

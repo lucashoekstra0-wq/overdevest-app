@@ -270,8 +270,9 @@ async function social(el, ctx) {
       <p class="small muted" style="margin-top:4px">Vul een feed-link in, dan komen nieuwe posts elke 2 uur vanzelf in de app en op de TV. Leeg laten = uit; dan staan er alleen de links naar onze pagina's.</p>
       <label class="field" for="igf">Instagram-feed (JSON-link van behold.so)</label>
       <input class="input" type="url" id="igf" name="instagram_feed" placeholder="https://feeds.behold.so/…" value="${esc(s.instagram_feed || '')}">
-      <label class="field" for="lif">LinkedIn-feed (link van rss.app)</label>
-      <input class="input" type="url" id="lif" name="linkedin_feed" placeholder="https://rss.app/feeds/….xml" value="${esc(s.linkedin_feed || '')}">
+      <label class="field" for="lif">LinkedIn-feeds (links van rss.app, één per regel)</label>
+      <textarea class="input" id="lif" name="linkedin_feed" rows="3" style="font-size:14px" placeholder="https://rss.app/feeds/….xml">${esc(String(s.linkedin_feed || '').split(/\s+/).filter(Boolean).join('\n'))}</textarea>
+      <p class="small muted" style="margin-top:4px">Bijvoorbeeld de pagina van Overdevest en die van partners of collega's. Maak per LinkedIn-pagina een feed op rss.app.</p>
       <div class="grid2" style="margin-top:12px">
         <button class="btn navy" type="submit">Opslaan</button>
         <button class="btn ghost" type="button" data-act="sync">Nu ophalen</button>
@@ -294,9 +295,9 @@ async function social(el, ctx) {
     const fd = new FormData(e.target);
     try {
       for (const k of ['instagram_feed', 'linkedin_feed']) {
-        const v = String(fd.get(k) || '').trim();
-        if (v && !/^https:\/\//.test(v)) throw new Error('Een feed-link begint met https://');
-        await q(sb.from('settings').upsert({ key: k, value: v }));
+        const links = String(fd.get(k) || '').split(/\s+/).filter(Boolean);
+        if (links.some(v => !/^https:\/\//.test(v))) throw new Error('Een feed-link begint met https://');
+        await q(sb.from('settings').upsert({ key: k, value: links.join('\n') }));
       }
       toast('Feed-links opgeslagen');
     } catch (err) { toast(err.message, true); }

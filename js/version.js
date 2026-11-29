@@ -2,9 +2,13 @@
 // - PATCH (1.4.1): kleine verbeteringen en reparaties
 // - MINOR (1.5.0): nieuwe onderdelen
 // - MAJOR (2.0.0): alleen bij echt grote veranderingen
-export const VERSION = '1.5.1';
+export const VERSION = '1.5.2';
 
 export const CHANGES = [
+  ['1.5.2', '29 november 2026', [
+    'TV: LinkedIn-blok met grotere foto en een korte kop',
+    'Beheer: meerdere LinkedIn-feeds koppelen'
+  ]],
   ['1.5.1', '29 november 2026', [
     'TV: beide nieuwsbalken lopen even snel, bron staat links bij het label',
     'TV: LinkedIn- en Instagram-posts blijven 2 maanden staan'

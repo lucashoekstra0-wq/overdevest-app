@@ -110,9 +110,14 @@ Deno.serve(async (req) => {
   if (!force && Date.now() - last < MIN_GAP_MS) return reply({ skipped: true, last: s.social_sync });
 
   const result: Record<string, string> = {};
-  const feeds: [string, 'instagram' | 'linkedin'][] = [[s.instagram_feed, 'instagram'], [s.linkedin_feed, 'linkedin']];
+  // Per platform één of meer links (één per regel)
+  const links = (v: unknown) => (typeof v === 'string' ? v.split(/\s+/).filter(Boolean) : []);
+  const feeds: [string, 'instagram' | 'linkedin'][] = [
+    ...links(s.instagram_feed).map((u) => [u, 'instagram'] as [string, 'instagram']),
+    ...links(s.linkedin_feed).map((u) => [u, 'linkedin'] as [string, 'linkedin']),
+  ];
+  const parts: Record<string, string[]> = { instagram: [], linkedin: [] };
   for (const [url, platform] of feeds) {
-    if (!url || typeof url !== 'string') { result[platform] = 'uit'; continue; }
     try {
       const r = await fetch(url, { headers: { 'User-Agent': 'Overdevest-App/1.0', Accept: 'application/json, application/rss+xml, application/xml, text/xml' } });
       if (!r.ok) throw new Error(`feed gaf ${r.status}`);
@@ -128,10 +133,14 @@ Deno.serve(async (req) => {
         const { error } = await db.from('social_highlights').insert(fresh);
         if (error) throw new Error(error.message);
       }
-      result[platform] = `ok, ${fresh.length} nieuw`;
+      parts[platform].push(`ok, ${fresh.length} nieuw`);
     } catch (e) {
-      result[platform] = 'fout: ' + (e instanceof Error ? e.message : String(e));
+      parts[platform].push('fout: ' + (e instanceof Error ? e.message : String(e)));
     }
+  }
+  for (const p of ['instagram', 'linkedin']) {
+    const l = parts[p];
+    result[p] = !l.length ? 'uit' : l.length === 1 ? l[0] : l.map((t, i) => `feed ${i + 1} ${t}`).join('; ');
   }
 
   const status = { at: new Date().toISOString(), ...result };

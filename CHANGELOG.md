@@ -2,6 +2,10 @@
 
 Kleine verbeteringen verhogen het laatste cijfer, nieuwe onderdelen het middelste cijfer. Een 2.0 komt alleen bij echt grote veranderingen.
 
+## 1.5.2 (29 november 2026)
+- TV: LinkedIn-blok met grotere foto en een korte kop
+- Beheer: meerdere LinkedIn-feeds koppelen
+
 ## 1.5.1 (29 november 2026)
 - TV: beide nieuwsbalken lopen even snel, bron staat links bij het label
 - TV: LinkedIn- en Instagram-posts blijven 2 maanden staan
