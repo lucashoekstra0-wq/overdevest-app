@@ -35,7 +35,11 @@
     .dots div.on { flex: 3; }
     .dots div.on::after { content: ''; display: block; height: 100%; background: #E5482D; animation: grow 12s linear forwards; }
     @keyframes grow { from { width: 0 } to { width: 100% } }
-    .rank { display: flex; align-items: center; gap: 18px; }
+    .rank { display: flex; align-items: center; gap: 12px; }
+    .badge.sm { width: 34px; height: 34px; border-radius: 17px; font-size: 18px; }
+    .wk { display: flex; gap: 14px; font-size: 22px; line-height: 1.25; }
+    .wk strong { width: 92px; flex-shrink: 0; color: #9EE3EC; }
+    .clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
     .badge { width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; font: 700 22px Barlow; flex-shrink: 0; background: rgba(255,255,255,.12); }
     footer { height: 84px; margin: 0 -56px; background: #fff; color: #0B2E4F; display: flex; align-items: center; overflow: hidden; }
     .ticker-wrap { flex: 1; overflow: hidden; }
@@ -53,32 +57,31 @@
         <img src="img/logo-white.png" alt="Overdevest" style="height:44px;width:273px;display:block">
         <div style="font-size:30px;font-weight:500" class="muted"><span id="greet">Goedemorgen</span>, collega's</div>
       </div>
-      <div style="text-align:right">
-        <div class="display" id="clock" style="font-weight:700;font-size:104px;line-height:.9;font-variant-numeric:tabular-nums">--:--</div>
-        <div id="date" class="muted" style="font-size:30px;font-weight:600;margin-top:6px"></div>
+      <div style="display:flex;align-items:center;gap:56px">
+        <div id="weather" style="display:none;align-items:center;gap:18px"></div>
+        <div style="text-align:right">
+          <div class="display" id="clock" style="font-weight:700;font-size:104px;line-height:.9;font-variant-numeric:tabular-nums">--:--</div>
+          <div id="date" class="muted" style="font-size:30px;font-weight:600;margin-top:6px"></div>
+        </div>
       </div>
     </header>
 
     <main>
       <div class="col">
-        <section class="card" style="background:#fff;color:#0B2E4F">
-          <span class="ring" style="right:-40px;top:-40px;width:120px;height:130px;border-width:18px;border-color:#E5482D;border-radius:32px"></span>
-          <div class="eyebrow" style="color:#0B7285">Lunchtafel vandaag</div>
-          <div id="tafel" class="display" style="font-weight:700;font-size:48px;line-height:1.05;margin-top:8px">—</div>
-          <div id="lunchinfo" style="font-size:24px;color:#4A5A6B;margin-top:4px"></div>
-        </section>
         <section class="card">
           <div class="eyebrow">Ruimtes</div>
           <ul id="rooms" style="list-style:none;margin:8px 0 0;padding:0"></ul>
         </section>
-        <section class="card" style="flex:1">
+        <section class="card" style="flex:1;min-height:0">
           <div class="eyebrow">Vandaag</div>
-          <ul id="agenda" style="list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:14px"></ul>
+          <ul id="agenda" style="list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px"></ul>
+          <div class="eyebrow" style="margin-top:20px">Deze week</div>
+          <ul id="week" style="list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px"></ul>
         </section>
       </div>
 
       <section class="card spot">
-        <div id="slide" style="flex:1;display:flex"></div>
+        <div id="slide" style="flex:1;display:flex;min-height:0"></div>
         <div class="dots" id="dots"></div>
       </section>
 
@@ -86,7 +89,12 @@
         <section class="card">
           <div class="eyebrow">Collega van de week</div>
           <div id="winner"></div>
-          <ol id="ranking" style="list-style:none;margin:10px 0 0;padding:0 18px;display:flex;flex-direction:column;gap:10px"></ol>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:16px">
+            <div><div style="font-size:20px;font-weight:700;color:#9EE3EC;margin-bottom:8px">Punten deze week</div>
+              <ol id="ranking" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px"></ol></div>
+            <div><div style="font-size:20px;font-weight:700;color:#9EE3EC;margin-bottom:8px">Darts deze week</div>
+              <ol id="darts" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px"></ol></div>
+          </div>
         </section>
         <section class="card" id="socialcard" style="flex:1;background:#fff;color:#0B2E4F;display:flex;flex-direction:column;min-height:0"></section>
       </div>

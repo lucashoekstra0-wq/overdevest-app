@@ -59,7 +59,7 @@ export async function render(el, ctx) {
 
     <div class="section" style="margin-bottom:10px">
       <button class="btn primary block" data-act="send" ${total ? '' : 'disabled'} style="min-height:54px;font-size:17px">Verstuur · ${total} drankje${total === 1 ? '' : 's'}</button>
-      <p class="small muted" style="text-align:center;margin-top:8px">Iedereen op kantoor ziet het verzoek. Wie het oppakt, brengt het.</p>
+      <p class="small muted" style="text-align:center;margin-top:8px">Iedereen op kantoor ziet het verzoek. Wie het oppakt, brengt het en verdient punten voor collega van de week.</p>
     </div>
   `;
 

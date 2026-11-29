@@ -1,5 +1,5 @@
 // Service worker: laat de app snel openen; gegevens komen altijd live uit Supabase.
-const VERSION = 'overdevest-v5';
+const VERSION = 'overdevest-v6';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/ui.js', './js/sb.js', './js/config.js',
   './img/logo-navy.png', './img/logo-white.png', './icons/icon-192.png'];
 
@@ -22,4 +22,27 @@ self.addEventListener('fetch', (e) => {
       return res;
     }).catch(() => caches.match(e.request))
   );
+});
+
+// ---- Pushmeldingen ----
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Overdevest App', {
+    body: d.body || '',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: d.tag,
+    data: { url: d.url || '#/home' }
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data?.url || '#/home', self.registration.scope).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) { open.navigate(target).catch(() => {}); return open.focus(); }
+    return clients.openWindow(target);
+  }));
 });

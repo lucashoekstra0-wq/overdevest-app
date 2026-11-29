@@ -1,6 +1,8 @@
 import { sb, q, personName } from '../sb.js';
 import { esc, icon, ring, avatar, ymd, hm, isoDow, cap, longDate, ago, toast, sheet } from '../ui.js';
 import { getSettings } from './shared.js';
+import { pushState, enablePush } from '../push.js';
+import { holidayOn } from '../holidays.js';
 
 export async function render(el, ctx) {
   const me = ctx.me;
@@ -9,7 +11,9 @@ export async function render(el, ctx) {
   const nowIso = new Date().toISOString();
   const endOfDay = new Date(); endOfDay.setHours(23, 59, 59);
 
-  const [settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow] = await Promise.all([
+  const [push, ideas, settings, presence, myBookings, bdays, myOrder, polls, lastPost, rooms, busyNow] = await Promise.all([
+    pushState().catch(() => 'niet'),
+    q(sb.from('ideas').select('id, author, status').order('created_at', { ascending: false }).limit(200)),
     getSettings(),
     q(sb.from('presence').select('status').eq('user_id', me.id).eq('day', today).maybeSingle()),
     q(sb.from('bookings').select('id, title, starts_at, ends_at, room_id').eq('user_id', me.id).gte('ends_at', nowIso).lte('starts_at', endOfDay.toISOString()).order('starts_at')),
@@ -50,6 +54,11 @@ export async function render(el, ctx) {
   if (!items.length) items.push(`<li>${tile('check')}<span><strong>Niets op je lijstje</strong><span class="small" style="display:block;opacity:.8">Fijne dag!</span></span></li>`);
 
   const poll = polls[0];
+  const holiday = holidayOn(new Date());
+  if (holiday) items.unshift(`<li>${tile('gift')}<span><strong>Vandaag: ${esc(holiday)}</strong></span></li>`);
+  const myIdeas = ideas.filter(i => i.author === me.id);
+  const newIdeas = me.is_admin ? ideas.filter(i => i.status === 'nieuw' && i.author !== me.id).length : 0;
+  const askPush = (push === 'uit' || push === 'installeren') && !localStorage.getItem('pushLater');
 
   el.innerHTML = `
     <section class="page-head">
@@ -81,7 +90,29 @@ export async function render(el, ctx) {
       </button>
     </section>
 
+    ${askPush ? `<section class="section card" style="border:2px solid #0FA3B8">
+      <h2>Meldingen aanzetten?</h2>
+      <p class="small muted" style="margin-top:4px">Krijg een seintje als iemand koffie vraagt, jij de lunchtafel dekt of je punten krijgt. Je kiest zelf welke, via je profiel.</p>
+      ${push === 'installeren' ? '<p class="small" style="margin-top:8px">Op een iPhone werkt dit alleen als de app op je beginscherm staat: Safari → deelknop → <strong>Zet op beginscherm</strong>.</p>' : ''}
+      <div class="row" style="gap:8px;margin-top:12px">
+        ${push === 'uit' ? '<button class="btn primary sm" data-act="push">Aanzetten</button>' : ''}
+        <button class="btn ghost sm" data-act="pushlater">Later</button>
+      </div></section>` : ''}
+
     ${poll ? pollCard(poll, me.id) : ''}
+
+    <section class="section card">
+      <div class="row" style="justify-content:space-between;align-items:baseline">
+        <h2>Ideeënbox</h2>
+        ${newIdeas ? `<a href="#/beheer?ideeen" class="small" style="font-weight:700;color:#C93A1F">${newIdeas} nieuw</a>` : ''}
+      </div>
+      <p class="small muted" style="margin-top:4px">Idee voor kantoor of de app? Alleen de beheerders lezen het.</p>
+      <form id="ideaForm" style="margin-top:10px">
+        <textarea class="input" name="idea" rows="2" maxlength="1000" required placeholder="Bijv. een vaste borrel op de laatste vrijdag van de maand"></textarea>
+        <button class="btn navy sm" type="submit" style="margin-top:8px">Idee delen</button>
+        ${myIdeas.length ? `<span class="small muted" style="margin-left:8px">Je deelde ${myIdeas.length} ${myIdeas.length === 1 ? 'idee' : 'ideeën'}</span>` : ''}
+      </form>
+    </section>
 
     ${lastPost.length ? `
       <h2 class="section-title">Nieuw op Social <a href="#/social">Alles bekijken</a></h2>
@@ -92,10 +123,23 @@ export async function render(el, ctx) {
       </article>` : ''}
   `;
 
+  el.querySelector('#ideaForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = e.target.idea.value.trim();
+    if (body.length < 3) return toast('Schrijf je idee iets uitgebreider op.', true);
+    try {
+      await q(sb.from('ideas').insert({ body }));
+      toast('Bedankt! Je idee is gedeeld met de beheerders.');
+      render(el, ctx);
+    } catch (err) { toast(err.message, true); }
+  });
+
   el.onclick = async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     try {
+      if (b.dataset.act === 'push') { await enablePush(me.id); toast('Meldingen staan aan'); render(el, ctx); }
+      if (b.dataset.act === 'pushlater') { localStorage.setItem('pushLater', '1'); render(el, ctx); }
       if (b.dataset.act === 'presence') {
         await q(sb.from('presence').upsert({ user_id: me.id, day: today, status: b.dataset.v }));
         render(el, ctx);

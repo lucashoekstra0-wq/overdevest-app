@@ -1,6 +1,7 @@
 import { sb, q, personName } from '../sb.js';
 import { esc, icon, ring, ymd, hm, isoDow, addDays, fromYmd, longDate, shortDate, cap, toast, sheet } from '../ui.js';
 import { pollCard } from './home.js';
+import { holidayOn } from '../holidays.js';
 
 let view = 'rooms';
 let selDay = null;
@@ -55,7 +56,7 @@ async function rooms(el, ctx) {
           const on = ymd(d) === selDay;
           return `<button data-act="day" data-v="${ymd(d)}" aria-pressed="${on}" style="min-height:58px;padding:0;border-radius:14px;${on ? 'background:#0B2E4F;color:#fff;border:0' : 'background:#fff;color:#0B2E4F;border:1.5px solid #E3E8EE'}">
             <span style="display:block;font-size:12px;font-weight:600">${i === 0 ? 'vand.' : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'][isoDow(d) - 1]}</span>
-            <span style="display:block;font-size:20px;font-weight:700">${d.getDate()}</span></button>`;
+            <span style="display:block;font-size:20px;font-weight:700">${d.getDate()}</span>${holidayOn(d) ? '<span aria-hidden="true" style="display:block;width:6px;height:6px;border-radius:3px;background:#E5482D;margin:2px auto 0"></span>' : ''}</button>`;
         }).join('')}
       </div>
     </section>
@@ -71,7 +72,7 @@ async function rooms(el, ctx) {
       </div>
     </section>` : ''}
 
-    <div class="section-title">${esc(cap(longDate(d0)))}
+    <div class="section-title">${esc(cap(longDate(d0)))}${holidayOn(d0) ? ` · <span style="color:#C93A1F">${esc(holidayOn(d0))}</span>` : ''}
       <button class="btn primary sm" data-act="book">${icon('plus', 16, '#fff')}Reserveren</button></div>
 
     ${roomList.map(r => {

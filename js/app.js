@@ -56,6 +56,9 @@ async function boot(session) {
     const me = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
     if (!me) throw new Error('Je account is nog niet compleet. Neem contact op met Lucas of Dennis.');
     if (!me.active) throw new Error('Je account wacht op goedkeuring door Lucas of Dennis. Zodra je bent goedgekeurd, kun je hier opnieuw inloggen.');
+    // Na een wachtwoord-reset eerst zelf een nieuw wachtwoord kiezen, daarna (eenmalig) de voorwaarden
+    if (me.must_reset) return showNewPassword(me, session);
+    if (!me.terms_at) return showTerms(me, session);
     ctx.me = me;
     await loadPeople();
     if (location.hash.includes('access_token') || !location.hash.startsWith('#/')) history.replaceState(null, '', '#/home');
@@ -69,6 +72,68 @@ async function boot(session) {
     document.getElementById('retry')?.addEventListener('click', () => location.reload());
     document.getElementById('logout').onclick = () => sb.auth.signOut();
   }
+}
+
+// ------------------------------------------------------------------
+//  Nieuw wachtwoord kiezen (na een reset door een beheerder)
+// ------------------------------------------------------------------
+function showNewPassword(me, session) {
+  app.innerHTML = `<div class="login"><form class="card" id="npw">
+    <h2>Kies een nieuw wachtwoord</h2>
+    <p class="muted small" style="margin-top:6px">Je wachtwoord is gereset door een beheerder. Kies nu je eigen wachtwoord.</p>
+    <label class="field" for="p1">Nieuw wachtwoord</label>
+    <input class="input" id="p1" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimaal 8 tekens">
+    <label class="field" for="p2">Herhaal wachtwoord</label>
+    <input class="input" id="p2" type="password" minlength="8" required autocomplete="new-password">
+    <button class="btn primary block" type="submit" style="margin-top:14px">Opslaan</button>
+    <button class="linkbtn" type="button" id="out" style="margin-top:6px">Uitloggen</button></form></div>`;
+  document.getElementById('out').onclick = () => sb.auth.signOut();
+  document.getElementById('npw').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('[type=submit]');
+    btn.disabled = true;
+    try {
+      const pw = e.target.p1.value;
+      if (pw !== e.target.p2.value) throw new Error('De wachtwoorden zijn niet hetzelfde.');
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if (error) throw new Error(/same/i.test(error.message) ? 'Kies een ander wachtwoord dan het tijdelijke.' : 'Kies een sterker wachtwoord van minimaal 8 tekens.');
+      await q(sb.from('profiles').update({ must_reset: false }).eq('id', me.id));
+      toast('Nieuw wachtwoord opgeslagen');
+      boot(session);
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
+  });
+}
+
+// ------------------------------------------------------------------
+//  Gebruiksvoorwaarden (eenmalig)
+// ------------------------------------------------------------------
+export const TERMS = `
+  <p>De Overdevest App is er voor collega's van Overdevest Adviseurs: lunch, koffie, ruimtes, activiteiten en wat er verder op kantoor speelt.</p>
+  <ul style="padding-left:18px;margin:10px 0;display:flex;flex-direction:column;gap:6px">
+    <li><strong>Wat we bewaren:</strong> je naam en werkadres, en wat je zelf invult (aanwezigheid, lunch, reserveringen, berichten, foto's, punten). Je verjaardag alleen als je die invult.</li>
+    <li><strong>Wie het ziet:</strong> alleen collega's met een goedgekeurd account. Op het TV-scherm in de kantine staan alleen voornamen. Ideeën uit de ideeënbox lezen alleen de beheerders.</li>
+    <li><strong>Netjes gebruiken:</strong> deel geen vertrouwelijke informatie van klanten of projecten en plaats alleen foto's waarvoor dat mag. Wees respectvol; beheerders kunnen berichten weghalen.</li>
+    <li><strong>Meldingen:</strong> je kiest zelf welke meldingen je krijgt, via je profiel.</li>
+    <li><strong>Uit dienst:</strong> dan wordt je account uitgezet. Wil je dat je gegevens verwijderd worden, vraag het Lucas of Dennis.</li>
+  </ul>
+  <p>Vragen? Stel ze aan Lucas of Dennis.</p>`;
+
+function showTerms(me, session) {
+  app.innerHTML = `<div class="login"><div class="card">
+    <h2>Welkom, ${esc(me.full_name.split(' ')[0])}!</h2>
+    <p class="small muted" style="margin-top:4px">Lees even de spelregels van de app.</p>
+    <div style="font-size:15px;margin-top:10px">${TERMS}</div>
+    <button class="btn primary block" id="ok" style="margin-top:16px">Akkoord, aan de slag</button>
+    <button class="linkbtn" id="out" style="margin-top:6px">Uitloggen</button></div></div>`;
+  document.getElementById('out').onclick = () => sb.auth.signOut();
+  document.getElementById('ok').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      await q(sb.from('profiles').update({ terms_at: new Date().toISOString() }).eq('id', me.id));
+      sessionStorage.setItem('askPush', '1');
+      boot(session);
+    } catch (err) { toast(err.message, true); e.target.disabled = false; }
+  };
 }
 
 // ------------------------------------------------------------------

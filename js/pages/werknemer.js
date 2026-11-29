@@ -1,11 +1,12 @@
 import { sb, q, personName, loadPeople } from '../sb.js';
 import { esc, icon, ring, avatar, ago, toast, sheet } from '../ui.js';
+import { getSettings } from './shared.js';
 import { currentRound, previousRounds, roundLabel, timeLeft, scores, topTied, roundTabs } from './rounds.js';
 
 let picked = null;
 let draftReason = null;
 
-// Snelknoppen voor beheerders bij het geven van punten
+// Standaard snelknoppen (beheerders passen ze aan in Beheer > Punten)
 export const TASKS = [
   ['Afval weggebracht', 5],
   ['Vaatwasser in- of uitgeruimd', 3],
@@ -99,7 +100,7 @@ export async function render(el, ctx) {
         ${points.length ? points.slice(0, 15).map(p => `<li>
           ${avatar(p.user_id, personName(p.user_id))}
           <span style="flex:1"><span style="font-weight:600">${esc(first(p.user_id))}</span> · ${esc(p.reason || 'punten')}
-            <span class="small muted" style="display:block">van ${esc(first(p.awarded_by))} · ${ago(p.created_at)}</span></span>
+            <span class="small muted" style="display:block">${p.awarded_by ? `van ${esc(first(p.awarded_by))}` : 'automatisch'} · ${ago(p.created_at)}</span></span>
           <strong style="color:${p.amount > 0 ? '#0B7285' : '#C93A1F'}">${p.amount > 0 ? '+' : ''}${p.amount}</strong>
           ${me.is_admin ? `<button class="iconbtn" data-act="undo" data-id="${p.id}" aria-label="Punten weghalen">${icon('trash', 18)}</button>` : ''}</li>`).join('')
         : '<li class="empty">Nog niks deze week. Afval weggebracht? Vraag Lucas of Dennis om punten!</li>'}
@@ -164,7 +165,8 @@ export async function render(el, ctx) {
   };
 }
 
-function givePoints(colleagues, round, done) {
+async function givePoints(colleagues, round, done) {
+  const tasks = (await getSettings()).point_tasks || TASKS;
   const s = sheet(`<form><h2>Punten geven</h2>
     <label class="field" for="who">Aan wie?</label>
     <select class="input" id="who" name="who" required>
@@ -173,7 +175,7 @@ function givePoints(colleagues, round, done) {
     </select>
     <label class="field">Waarvoor?</label>
     <div class="chips" role="group" aria-label="Kies een klus">
-      ${TASKS.map(([t, n], i) => `<button type="button" class="chip" data-task="${i}" aria-pressed="false">${esc(t)} · ${n}</button>`).join('')}
+      ${tasks.map(([t, n], i) => `<button type="button" class="chip" data-task="${i}" aria-pressed="false">${esc(t)} · ${n}</button>`).join('')}
     </div>
     <label class="field" for="rs">Omschrijving</label>
     <input class="input" id="rs" name="reason" required maxlength="120" placeholder="Bijv. afval weggebracht">
@@ -191,7 +193,7 @@ function givePoints(colleagues, round, done) {
       done();
     });
   s.el.querySelectorAll('[data-task]').forEach(btn => btn.addEventListener('click', () => {
-    const [t, n] = TASKS[btn.dataset.task];
+    const [t, n] = tasks[btn.dataset.task];
     s.el.querySelectorAll('[data-task]').forEach(x => x.setAttribute('aria-pressed', String(x === btn)));
     s.el.querySelector('#rs').value = t;
     s.el.querySelector('#am').value = n;

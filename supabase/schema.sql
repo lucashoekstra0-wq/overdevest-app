@@ -648,7 +648,7 @@ begin
                                and b.starts_at > now() and (b.starts_at at time zone 'Europe/Amsterdam')::date = d),
                 -- Alle reserveringen van vandaag die nog niet voorbij zijn
                 'today', (select coalesce(jsonb_agg(jsonb_build_object('start', b.starts_at, 'end', b.ends_at, 'title', b.title,
-                            'who', split_part(p.full_name, ' ', 1)) order by b.starts_at), '[]')
+                            'who', split_part(coalesce(p.full_name, ''), ' ', 1)) order by b.starts_at), '[]')
                           from public.bookings b left join public.profiles p on p.id = b.user_id
                           where b.room_id = r.id and b.ends_at > now()
                             and (b.starts_at at time zone 'Europe/Amsterdam')::date = d)
@@ -678,9 +678,40 @@ begin
                    from public.posts po join public.profiles p on p.id = po.author
                    where po.category = 'foto' and po.created_at > now() - interval '7 days'
                    order by (select count(*) from public.likes l where l.post_id = po.id) desc, po.created_at desc limit 1),
+    -- LinkedIn/Instagram van de laatste 30 dagen (nieuwste eerst)
     'social', (select coalesce(jsonb_agg(h), '[]') from (
-                 select distinct on (platform) platform, url, body, image_url, posted_on
-                 from public.social_highlights order by platform, posted_on desc, id desc) h)
+                 select platform, url, body, image_url, posted_on
+                 from public.social_highlights where posted_on > d - 30
+                 order by posted_on desc, id desc limit 6) h),
+    -- Projectfoto's uit de app van de laatste 30 dagen
+    'projects', (select coalesce(jsonb_agg(x), '[]') from (
+                 select split_part(p.full_name, ' ', 1) as name, po.body, po.image_path, po.created_at
+                 from public.posts po join public.profiles p on p.id = po.author
+                 where po.category = 'projecten' and po.image_path is not null and po.created_at > now() - interval '30 days'
+                 order by po.created_at desc limit 6) x),
+    -- Komende 7 dagen: activiteiten en verjaardagen
+    'week', (select coalesce(jsonb_agg(x order by x.at), '[]') from (
+                 select a.starts_at as at, 'activiteit' as kind, a.title, a.location,
+                        (select count(*) from public.rsvps v where v.activity_id = a.id and v.answer = 'ja') as going
+                 from public.activities a
+                 where a.starts_at > now() and (a.starts_at at time zone 'Europe/Amsterdam')::date < d + 7
+                 union all
+                 select public.next_birthday(pp.birthday)::timestamp at time zone 'Europe/Amsterdam', 'verjaardag', p.full_name, '', 0
+                 from public.private_profiles pp join public.profiles p on p.id = pp.user_id
+                 where pp.birthday is not null and p.active and p.show_birthday
+                   and public.next_birthday(pp.birthday) < d + 7) x),
+    -- Open polls met de stand
+    'polls', (select coalesce(jsonb_agg(x), '[]') from (
+                 select po.question, po.closes_at,
+                   (select count(*) from public.poll_votes v where v.poll_id = po.id) as votes,
+                   (select coalesce(jsonb_agg(jsonb_build_object('label', o.label,
+                       'votes', (select count(*) from public.poll_votes v where v.option_id = o.id)) order by o.sort, o.id), '[]')
+                    from public.poll_options o where o.poll_id = po.id) as options
+                 from public.polls po where po.closes_at is null or po.closes_at > now()
+                 order by po.created_at desc limit 2) x),
+    'darts_ranking', (select coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'wins', x.wins, 'played', x.played)), '[]')
+                from (select * from public.round_darts(public.round_code()) limit 4) x),
+    'weather', public.setting('weather')
   ) into res;
   return res;
 end $$;
@@ -723,6 +754,277 @@ begin
   end if;
 end $$;
 
+-- =====================================================================
+--  Versie 1.4: automatische roulette, overnemen, puntwaardes, ideeënbox,
+--  voorwaarden, wachtwoord-reset, pushmeldingen en een rijker TV-scherm
+-- =====================================================================
+insert into public.settings (key, value) values
+  -- Punten die de app zelf geeft (beheerders passen dit aan in Beheer > Punten)
+  ('point_values', '{"beurt": 1, "overnemen": 3, "koffie": 1, "koffie_max_dag": 3}'),
+  -- Snelknoppen voor beheerders bij "Punten geven"
+  ('point_tasks', '[["Afval weggebracht", 5], ["Vaatwasser in- of uitgeruimd", 3], ["Keuken opgeruimd", 3], ["Boodschappen gehaald", 3], ["Koffie of thee rondgebracht", 2], ["Collega uit de brand geholpen", 3], ["Planten water gegeven", 1]]'),
+  -- Plaats voor het weer op de TV: {"name": "...", "lat": .., "lon": ..}
+  ('weather', '{}'),
+  -- Adres van de functie "push" (leeg = geen pushmeldingen) en de openbare VAPID-sleutel
+  ('push_url', '""'),
+  ('vapid_public', '""')
+on conflict (key) do nothing;
+
+create or replace function public.pv(k text) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce((public.setting('point_values') ->> k)::int, 0)
+$$;
+
+-- Profiel: voorwaarden geaccepteerd en "kies een nieuw wachtwoord"
+alter table public.profiles add column if not exists terms_at timestamptz;
+alter table public.profiles add column if not exists must_reset boolean not null default false;
+
+create or replace function public.guard_profile() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() and auth.uid() is not null then
+    new.is_admin    := old.is_admin;
+    new.active      := old.active;
+    new.in_roulette := old.in_roulette;
+    new.email       := old.email;
+    -- zelf mag je "nieuw wachtwoord kiezen" alleen uitzetten
+    new.must_reset  := old.must_reset and new.must_reset;
+  end if;
+  return new;
+end $$;
+
+-- Automatische punten (awarded_by leeg = door de app gegeven); ref voorkomt dubbel geven
+alter table public.points alter column awarded_by drop not null;
+alter table public.points add column if not exists ref text;
+do $$ begin
+  alter table public.points add constraint points_ref_key unique (ref);
+exception when duplicate_object or duplicate_table then null; end $$;
+
+create or replace function public.award_auto(uid uuid, amt int, why text, r text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if uid is null or coalesce(amt, 0) = 0 then return; end if;
+  insert into public.points (user_id, amount, reason, awarded_by, ref)
+  values (uid, greatest(-20, least(50, amt)), left(why, 120), null, r)
+  on conflict (ref) do nothing;
+end $$;
+
+-- ---------------------------------------------------------------------
+--  Lunchroulette: eerlijk (wie het langst niet aan de beurt was eerst),
+--  automatisch op werkdagen en met de mogelijkheid om over te nemen
+-- ---------------------------------------------------------------------
+alter table public.duties add column if not exists original_user uuid references public.profiles on delete set null;
+
+create or replace function public.pick_duty(d date, k text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  select user_id into uid from public.duties where day = d and kind = k;
+  if found then return uid; end if;
+  if extract(isodow from d) > 5 then return null; end if;
+  if k = 'airfryer' and extract(isodow from d) <> (public.setting('snack_day') #>> '{}')::int then return null; end if;
+
+  select p.id into uid
+  from public.profiles p
+  where p.active and p.in_roulette
+    and (exists (select 1 from public.presence pr where pr.user_id = p.id and pr.day = d and pr.status = 'kantoor')
+         or exists (select 1 from public.lunch_orders lo where lo.user_id = p.id and lo.day = d and lo.joins))
+    and not exists (select 1 from public.presence pr where pr.user_id = p.id and pr.day = d and pr.status <> 'kantoor')
+  order by (select count(*) from public.duties x where x.user_id = p.id and x.kind = k and x.day > d - 90),
+           (select max(x.day) from public.duties x where x.user_id = p.id and x.kind = k) nulls first,
+           random()
+  limit 1;
+
+  if uid is null then return null; end if;
+  insert into public.duties (day, kind, user_id) values (d, k, uid) on conflict do nothing;
+  select user_id into uid from public.duties where day = d and kind = k;
+  return uid;
+end $$;
+
+create or replace function public.assign_duty(d date, k text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  select user_id into uid from public.duties where day = d and kind = k;
+  if found then return uid; end if;
+  if auth.uid() is null or d <> public.today_nl() then return null; end if;
+  if public.now_nl()::time < (public.setting('roulette_time') #>> '{}')::time and not public.is_admin() then return null; end if;
+  return public.pick_duty(d, k);
+end $$;
+
+-- Draait elke 10 minuten op werkdagen (pg_cron, zie supabase/v14-setup.sql); loot vanaf de roulettetijd
+create or replace function public.run_roulette() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if extract(isodow from public.today_nl()) > 5 then return; end if;
+  if public.now_nl()::time < (public.setting('roulette_time') #>> '{}')::time then return; end if;
+  perform public.pick_duty(public.today_nl(), 'tafel');
+  perform public.pick_duty(public.today_nl(), 'airfryer');
+end $$;
+
+-- Iemands beurt overnemen
+create or replace function public.take_over_duty(d date, k text) returns void
+language plpgsql security definer set search_path = public as $$
+declare r public.duties;
+begin
+  if not public.is_member() then raise exception 'Niet toegestaan'; end if;
+  select * into r from public.duties where day = d and kind = k for update;
+  if not found then raise exception 'Er is nog niemand geloot'; end if;
+  if r.done then raise exception 'Deze taak is al gedaan'; end if;
+  if r.user_id = auth.uid() then raise exception 'Dit is al jouw beurt'; end if;
+  update public.duties set user_id = auth.uid() where day = d and kind = k;
+end $$;
+
+-- Wie de beurt van iemand anders krijgt (overnemen of overdragen), onthouden we
+create or replace function public.guard_duty() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.user_id is distinct from old.user_id then
+    new.original_user := coalesce(old.original_user, old.user_id);
+    if new.original_user = new.user_id then new.original_user := null; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_duty on public.duties;
+create trigger guard_duty before update on public.duties for each row execute function public.guard_duty();
+
+-- Punten zodra een taak gedaan is (plus bonus voor overnemen)
+create or replace function public.duty_points() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare label text := case new.kind when 'tafel' then 'Lunchtafel gedekt' else 'Airfryer gedaan' end;
+begin
+  if new.done and not old.done then
+    perform public.award_auto(new.user_id, public.pv('beurt'), label, 'beurt:' || new.day || ':' || new.kind);
+    if new.original_user is not null and new.original_user <> new.user_id then
+      perform public.award_auto(new.user_id, public.pv('overnemen'),
+        'Beurt overgenomen van ' || coalesce((select split_part(full_name, ' ', 1) from public.profiles where id = new.original_user), 'collega'),
+        'overnemen:' || new.day || ':' || new.kind);
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists duty_points on public.duties;
+create trigger duty_points after update on public.duties for each row execute function public.duty_points();
+
+-- Koffie: punten voor wie het brengt (niet voor je eigen verzoek, maximaal een paar per dag)
+create or replace function public.coffee_advance(req bigint, new_status text) returns text
+language plpgsql security definer set search_path = public as $$
+declare r public.coffee_requests;
+begin
+  select * into r from public.coffee_requests where id = req for update;
+  if not found then raise exception 'Verzoek bestaat niet'; end if;
+
+  if new_status = 'geaccepteerd' then
+    if r.status <> 'nieuw' then raise exception 'Iemand anders heeft dit verzoek al opgepakt'; end if;
+    update public.coffee_requests set status = 'geaccepteerd', handler = auth.uid(), updated_at = now() where id = req;
+  elsif new_status in ('onderweg', 'gebracht') then
+    if r.handler is distinct from auth.uid() then raise exception 'Alleen wie het verzoek oppakte kan dit doen'; end if;
+    update public.coffee_requests set status = new_status, updated_at = now() where id = req;
+    if new_status = 'gebracht' and r.handler <> r.requester
+       and (select count(*) from public.points p where p.user_id = r.handler and p.ref like 'koffie:%'
+            and (p.created_at at time zone 'Europe/Amsterdam')::date = public.today_nl()) < public.pv('koffie_max_dag') then
+      perform public.award_auto(r.handler, public.pv('koffie'), 'Koffie gebracht', 'koffie:' || req);
+    end if;
+  elsif new_status = 'geannuleerd' then
+    if r.requester is distinct from auth.uid() and not public.is_admin() then raise exception 'Niet toegestaan'; end if;
+    update public.coffee_requests set status = 'geannuleerd', updated_at = now() where id = req;
+  else
+    raise exception 'Onbekende status';
+  end if;
+  return new_status;
+end $$;
+
+-- ---------------------------------------------------------------------
+--  Ideeënbox (alleen beheerders lezen mee; je ziet je eigen ideeën)
+-- ---------------------------------------------------------------------
+create table if not exists public.ideas (
+  id         bigint generated always as identity primary key,
+  author     uuid not null references public.profiles on delete cascade default auth.uid(),
+  body       text not null check (length(trim(body)) between 3 and 1000),
+  status     text not null default 'nieuw' check (status in ('nieuw', 'bekeken', 'gepland', 'gedaan', 'niet')),
+  created_at timestamptz not null default now()
+);
+alter table public.ideas enable row level security;
+drop policy if exists "lezen" on public.ideas;
+create policy "lezen" on public.ideas for select to authenticated using (author = auth.uid() or public.is_admin());
+drop policy if exists "delen" on public.ideas;
+create policy "delen" on public.ideas for insert to authenticated with check (author = auth.uid() and status = 'nieuw' and public.is_member());
+drop policy if exists "beheer" on public.ideas;
+create policy "beheer" on public.ideas for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "weghalen" on public.ideas;
+create policy "weghalen" on public.ideas for delete to authenticated using (author = auth.uid() or public.is_admin());
+
+-- ---------------------------------------------------------------------
+--  Pushmeldingen
+-- ---------------------------------------------------------------------
+create table if not exists public.push_subs (
+  endpoint   text primary key,
+  user_id    uuid not null references public.profiles on delete cascade default auth.uid(),
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.push_subs enable row level security;
+drop policy if exists "eigen" on public.push_subs;
+create policy "eigen" on public.push_subs for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Alleen voor de server (geen regels = de app kan er niet bij)
+create table if not exists public.app_secrets (key text primary key, value jsonb not null);
+alter table public.app_secrets enable row level security;
+create table if not exists public.push_log (key text primary key, created_at timestamptz not null default now());
+alter table public.push_log enable row level security;
+
+-- Seintje naar de functie "push" bij nieuwe gebeurtenissen
+create or replace function public.push_event() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  url text := public.setting('push_url') #>> '{}';
+  rid text;
+begin
+  if url is null or url = '' then return null; end if;
+  rid := case tg_table_name
+    when 'duties' then new.day || '|' || new.kind
+    else (to_jsonb(new) ->> 'id') end;
+  begin
+    perform net.http_post(url := url, headers := '{"Content-Type": "application/json"}'::jsonb,
+      body := jsonb_build_object('table', tg_table_name, 'op', tg_op, 'id', rid));
+  exception when others then null; -- meldingen mogen het opslaan nooit blokkeren
+  end;
+  return null;
+end $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['coffee_requests', 'duties', 'activities', 'polls', 'points', 'profiles', 'ideas'] loop
+    execute format('drop trigger if exists push_event on public.%I', t);
+  end loop;
+end $$;
+create trigger push_event after insert or update of status on public.coffee_requests for each row execute function public.push_event();
+create trigger push_event after insert or update of user_id on public.duties for each row execute function public.push_event();
+create trigger push_event after insert on public.activities for each row execute function public.push_event();
+create trigger push_event after insert on public.polls for each row execute function public.push_event();
+create trigger push_event after insert on public.points for each row execute function public.push_event();
+create trigger push_event after insert on public.profiles for each row execute function public.push_event();
+create trigger push_event after insert on public.ideas for each row execute function public.push_event();
+
+-- ---------------------------------------------------------------------
+--  TV: projectfoto's van de laatste 30 dagen mogen zonder inloggen getoond worden
+-- ---------------------------------------------------------------------
+create or replace function public.is_tv_photo(path text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.posts where image_path = path and category = 'projecten'
+                 and created_at > now() - interval '30 days')
+$$;
+do $$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'objects') then
+    drop policy if exists "tv projectfotos" on storage.objects;
+    create policy "tv projectfotos" on storage.objects for select to anon
+      using (bucket_id = 'photos' and public.is_tv_photo(name));
+  end if;
+end $$;
+
 -- ---------------------------------------------------------------------
 --  Startgegevens
 -- ---------------------------------------------------------------------
@@ -760,3 +1062,10 @@ grant execute on all functions in schema public to service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 alter default privileges in schema public grant execute on functions to service_role;
+
+-- Interne functies: niet aan te roepen vanuit de app
+revoke execute on function public.award_auto(uuid, int, text, text) from public, anon, authenticated;
+revoke execute on function public.pick_duty(date, text) from public, anon, authenticated;
+revoke execute on function public.run_roulette() from public, anon, authenticated;
+revoke execute on function public.push_event() from public, anon, authenticated;
+revoke all on public.app_secrets, public.push_log from anon, authenticated;

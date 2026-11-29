@@ -56,6 +56,12 @@ Supabase verstuurt standaard alleen e-mail naar leden van je Supabase-team, en m
 5. Plak de links in de app bij **Beheer → LinkedIn & Insta → Automatisch ophalen** en klik op **Nu ophalen**.
 Zonder feed-links tonen de app en de TV alleen de links naar de LinkedIn- en Instagram-pagina.
 
+### 4c. Meldingen, automatische roulette en wachtwoord-reset
+1. Plaats de functie `push` (`supabase/functions/push/index.ts`) met **Verify JWT** uit.
+2. Plaats de functie `admin-users` (`supabase/functions/admin-users/index.ts`); **Verify JWT** mag aan blijven.
+3. Voer `supabase/v14-setup.sql` uit in de SQL Editor. Daarna zijn pushmeldingen actief en loot de lunchroulette automatisch op werkdagen.
+De sleutels voor pushmeldingen maakt de functie zelf aan; daar hoef je niets voor te doen.
+
 ### 5. De app aan Supabase koppelen
 1. Ga in Supabase naar **Project Settings → API Keys** (of **Data API**).
 2. Kopieer de **Project URL** en de **publishable key** (of de **anon key**).
@@ -86,7 +92,7 @@ Stuur de link rond. Iedereen logt in met het werkadres en zet de app op het begi
 - **iPhone:** Safari → deelknop → *Zet op beginscherm*
 - **Android:** Chrome → menu → *App installeren*
 
-Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). Collega's maken daarna een account aan en verschijnen bij **Beheer → Medewerkers** als "niet actief": zet **Actief** aan om ze toe te laten, en weer uit voor wie uit dienst gaat. Wachtwoord vergeten: verwijder de gebruiker in Supabase onder **Authentication → Users**, daarna kan die opnieuw een account aanmaken.
+Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). Collega's maken daarna een account aan en verschijnen bij **Beheer → Medewerkers** als "niet actief": zet **Actief** aan om ze toe te laten, en weer uit voor wie uit dienst gaat. Bij de eerste keer inloggen accepteert iedereen de korte gebruiksvoorwaarden.
 
 ---
 
@@ -95,14 +101,19 @@ Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). 
 | Onderdeel | Spelregels |
 |---|---|
 | **Aanwezigheid** | Op Home kies je *Op kantoor / Thuis / Vrij*. Dat telt mee voor de roulette. |
-| **Lunchroulette** | Om 10:30 (instelbaar) wordt eerlijk geloot onder wie op kantoor is of meeluncht. Wie het minst vaak aan de beurt was, gaat voor. Je kunt de taak overdragen aan een collega. |
+| **Lunchroulette** | Op werkdagen loot de app automatisch om 10:30 (instelbaar) onder wie op kantoor is of meeluncht. Wie de afgelopen 90 dagen het minst aan de beurt was (en het langst geleden), gaat voor, zodat iedereen aan de beurt komt. Je kunt je taak overdragen, of de beurt van een collega overnemen: dat levert extra punten op. |
 | **Snacks** | Op de snackdag bestel je per snack tot de sluitingstijd. Daarna kan wijzigen niet meer, dat bewaakt de database. De airfryer-collega ziet de totalen en de bestellingen per persoon. |
-| **Koffie** | Je verzoek verschijnt live bij iedereen in de app. De eerste die op *Ik pak het op* tikt, krijgt het. Dubbel oppakken kan niet. Jij ziet de status: opgepakt, onderweg, gebracht. |
+| **Koffie** | Je verzoek verschijnt live bij iedereen in de app (en als pushmelding). De eerste die op *Ik pak het op* tikt, krijgt het. Dubbel oppakken kan niet. Wie de koffie brengt, krijgt punten (maximaal een paar keer per dag). |
 | **Ruimtes** | Dubbel boeken wordt door de database tegengehouden. Met *Boek nu 30 min* reserveer je in één tik. |
-| **Collega van de week** | Punten per ronde (vrijdag 17:00 tot vrijdag 17:00). Beheerders geven punten voor klusjes (afval, vaatwasser, enz.), elke nominatie is 1 punt. Na vrijdag 17:00 staat de winnaar in de app en op de TV, plus een tussenstand voor collega van de maand. |
+| **Collega van de week** | Punten per ronde (vrijdag 17:00 tot vrijdag 17:00). Beheerders geven punten voor klusjes, de app geeft zelf punten voor de lunchtafel, airfryer, beurt overnemen en koffie brengen, en elke nominatie is 1 punt. Hoeveel punten iets oplevert, stellen beheerders in bij **Beheer → Punten**. Na vrijdag 17:00 staat de winnaar in de app en op de TV. |
 | **Darts** | Iedereen kan een potje invoeren (winnaar + verliezers). Meeste overwinningen in de ronde = dartkampioen van de week. |
 | **Foto van de week** | Plaats een foto in de categorie *Foto van de week*. De foto met de meeste likes van de afgelopen 7 dagen komt op de TV. |
 | **LinkedIn & Instagram** | LinkedIn-posts komen elke 2 uur automatisch binnen via de RSS.app-feed. Beheerders kunnen ook zelf een post neerzetten via *Beheer*. Instagram staat uit (geen feed-link). |
+| **Ideeënbox** | Op Home deelt iedereen ideeën. Alleen beheerders lezen ze, bij **Beheer → Ideeën**. |
+| **Meldingen** | Iedereen zet pushmeldingen zelf aan via het profiel en kiest welke (koffie, lunchroulette, activiteiten, punten). Op een iPhone werkt dit alleen als de app op het beginscherm staat. |
+| **Wachtwoord vergeten** | Een beheerder tikt bij **Beheer → Medewerkers** op *Wachtwoord resetten* en geeft het tijdelijke wachtwoord door. Bij het inloggen kiest de collega zelf een nieuw wachtwoord. |
+| **TV-scherm** | Ruimtes (live), vandaag en deze week (activiteiten, verjaardagen, feestdagen, polls), in het midden lunch, polls, activiteiten en feestdagen, rechts de punten- en dartstand en om en om LinkedIn-posts en projectfoto's van de laatste 30 dagen. Het weer verschijnt zodra een beheerder de plaats invult bij **Beheer → TV-scherm**. |
+| **Versies** | Het versienummer staat onderaan het profiel, met "Wat is er nieuw". Kleine verbeteringen verhogen het laatste cijfer (1.4.1), nieuwe onderdelen het middelste (1.5.0); een 2.0 komt alleen bij echt grote veranderingen. Zie ook `CHANGELOG.md`. |
 
 ## Privacy (AVG)
 - Alleen ingelogde collega's met een actief account zien gegevens. Dat wordt afgedwongen in de database (Row Level Security).
@@ -120,12 +131,17 @@ js/config.js          ← hier vul je de Supabase-gegevens in
 js/app.js             inloggen, menu, live meldingen
 js/pages/*.js         de schermen (home, lunch, koffie, agenda, social, werknemer, darts, profiel, beheer; rounds.js = rondes en standen)
 js/tv.js              logica van het TV-scherm
+js/push.js            pushmeldingen aan/uit
+js/holidays.js        Nederlandse feestdagen
+js/version.js         versienummer en "Wat is er nieuw"
 supabase/schema.sql   database, beveiliging en startgegevens
 supabase/functions/nos/index.ts   NOS-nieuwsfeed
+supabase/functions/push/          pushmeldingen
+supabase/functions/admin-users/   wachtwoord resetten door beheerders
+supabase/functions/social-sync/   LinkedIn/Instagram ophalen
 ```
 
 ## Later uitbreiden
-- Pushmeldingen op de telefoon (bijvoorbeeld voor koffie of "jij dekt de tafel")
 - Koppeling met de Outlook-agenda voor de ruimtes
 - Kantoorquiz
 - Instagram automatisch ophalen (via Behold, als iemand het Instagram-account kan koppelen)

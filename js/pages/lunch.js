@@ -40,6 +40,10 @@ export async function render(el, ctx) {
   const totalsText = Object.entries(totals).filter(([, v]) => v > 0).map(([k, v]) => `${v}× ${(snackName[k] || '?').toLowerCase()}`).join(', ');
 
   const [tafel, airfryer] = duties;
+  // Volledige taakregels (gedaan, overgenomen) en puntwaardes
+  const dutyRows = isToday && (tafel || airfryer) ? await q(sb.from('duties').select('*').eq('day', day)) : [];
+  const row = (k) => dutyRows.find(r => r.kind === k) || null;
+  const pv = settings.point_values || {};
   const left = Math.max(0, close.getTime() - Date.now());
   const hLeft = Math.floor(left / 3600000), mLeft = Math.floor((left % 3600000) / 60000);
 
@@ -82,8 +86,8 @@ export async function render(el, ctx) {
 
     ${isToday ? `
     <section class="section grid2">
-      ${dutyCard('tafel', 'Tafel dekken', tafel, me.id, rouletteTime)}
-      ${snackDay ? dutyCard('airfryer', 'Airfryer', airfryer, me.id, rouletteTime) : `<div class="card"><div class="eyebrow muted">Mee-eters</div><div style="font-size:28px;font-weight:700;margin-top:6px">${joiners.length}</div><div class="small muted">vandaag</div></div>`}
+      ${dutyCard('tafel', 'Tafel dekken', tafel, me.id, rouletteTime, row('tafel'), pv)}
+      ${snackDay ? dutyCard('airfryer', 'Airfryer', airfryer, me.id, rouletteTime, row('airfryer'), pv) : `<div class="card"><div class="eyebrow muted">Mee-eters</div><div style="font-size:28px;font-weight:700;margin-top:6px">${joiners.length}</div><div class="small muted">vandaag</div></div>`}
     </section>` : ''}
 
     ${snackDay && isToday && (airfryer === me.id || me.is_admin) ? `
@@ -144,6 +148,11 @@ export async function render(el, ctx) {
         toast('Top, bedankt!'); rerender();
       }
       if (act === 'swap') swapSheet(b.dataset.kind, day, me, rerender);
+      if (act === 'takeover') {
+        if (!confirm('Neem je deze beurt over? Spreek het even af met je collega.')) return;
+        await q(sb.rpc('take_over_duty', { d: day, k: b.dataset.kind }));
+        toast(`Overgenomen! Je krijgt de punten zodra je op "Gedaan" tikt.`); rerender();
+      }
       if (act === 'buy') {
         const bought = b.checked;
         await q(sb.from('shopping_items').update(bought ? { status: 'gekocht', bought_by: me.id, bought_at: new Date().toISOString() } : { status: 'op', bought_by: null, bought_at: null }).eq('id', id));
@@ -166,15 +175,21 @@ export async function render(el, ctx) {
   };
 }
 
-function dutyCard(kind, label, uid, myId, rouletteTime) {
+function dutyCard(kind, label, uid, myId, rouletteTime, r, pv) {
   const mineDuty = uid === myId;
   if (!uid) return `<div class="card"><div class="eyebrow muted">${label}</div><div style="font-size:16px;font-weight:700;margin-top:6px">Om ${esc(rouletteTime)} geloot</div><div class="small muted">onder wie op kantoor is</div></div>`;
-  return `<div class="card" style="${mineDuty ? 'border:2px solid #E5482D' : ''}">
+  const done = r?.done;
+  const from = r?.original_user && r.original_user !== uid ? personName(r.original_user).split(' ')[0] : null;
+  const bonus = Number(pv.overnemen || 0), base = Number(pv.beurt || 0);
+  return `<div class="card" style="${mineDuty && !done ? 'border:2px solid #E5482D' : ''}">
     <div class="eyebrow" style="color:${mineDuty ? '#C93A1F' : '#0B7285'}">${label}</div>
-    <div style="font-size:17px;font-weight:700;margin-top:6px">${mineDuty ? 'Jij, vandaag' : esc(personName(uid))}</div>
-    ${mineDuty ? `<div class="row" style="gap:0;margin-left:-6px">
-      <button class="linkbtn" data-act="done" data-kind="${kind}">Gedaan</button>
-      <button class="linkbtn" data-act="swap" data-kind="${kind}">Ruilen</button></div>` : ''}
+    <div style="font-size:17px;font-weight:700;margin-top:6px">${mineDuty ? 'Jij, vandaag' : esc(personName(uid))}${done ? ' ✓' : ''}</div>
+    ${from ? `<div class="small muted">overgenomen van ${esc(from)}</div>` : ''}
+    ${done ? '<div class="small muted">Gedaan, bedankt!</div>'
+      : mineDuty ? `<div class="row" style="gap:0;margin-left:-6px">
+      <button class="linkbtn" data-act="done" data-kind="${kind}">Gedaan${base + (from ? bonus : 0) ? ` (+${base + (from ? bonus : 0)})` : ''}</button>
+      <button class="linkbtn" data-act="swap" data-kind="${kind}">Ruilen</button></div>`
+      : `<button class="linkbtn" data-act="takeover" data-kind="${kind}" style="margin-left:-6px">Ik neem het over${bonus ? ` (+${bonus} pt)` : ''}</button>`}
   </div>`;
 }
 
