@@ -45,6 +45,7 @@
     .bar { height: 66px; background: #fff; color: #0B2E4F; display: flex; align-items: center; overflow: hidden; }
     .bar.radar { background: #E3F5F8; border-top: 2px solid #C9D7E4; }
     .bar .lbl { height: 100%; color: #fff; display: flex; align-items: center; padding: 0 28px; font-size: 22px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; flex-shrink: 0; position: relative; z-index: 1; width: 290px; box-sizing: border-box; }
+    .bar .lbl .lsrc { font-size: 17px; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: .8; margin-left: 10px; }
     .bar .src { height: 100%; background: #0B2E4F; color: #C9D7E4; display: flex; align-items: center; padding: 0 24px; font-size: 18px; flex-shrink: 0; position: relative; z-index: 1; }
     .ticker-wrap { flex: 1; overflow: hidden; }
     .ticker { display: inline-flex; gap: 80px; white-space: nowrap; padding-left: 40px; font-size: 26px; font-weight: 600; animation: tick var(--dur, 80s) linear infinite; }
@@ -106,14 +107,12 @@
 
     <footer>
       <div class="bar">
-        <div class="lbl" style="background:#C93A1F">NOS Nieuws</div>
+        <div class="lbl" style="background:#C93A1F">Nieuws <span class="lsrc">(bron: nos.nl)</span></div>
         <div class="ticker-wrap"><div class="ticker" id="ticker"><span>Nieuws laden…</span></div></div>
-        <div class="src">nos.nl</div>
       </div>
       <div class="bar radar" id="radarbar" style="display:none">
         <div class="lbl" style="background:#0B7285">Installatie Radar</div>
         <div class="ticker-wrap"><div class="ticker" id="radar"></div></div>
-        <div class="src">branchenieuws</div>
       </div>
     </footer>
     <div id="error"></div>

@@ -2,9 +2,13 @@
 // - PATCH (1.4.1): kleine verbeteringen en reparaties
 // - MINOR (1.5.0): nieuwe onderdelen
 // - MAJOR (2.0.0): alleen bij echt grote veranderingen
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 export const CHANGES = [
+  ['1.5.1', '29 november 2026', [
+    'TV: beide nieuwsbalken lopen even snel, bron staat links bij het label',
+    'TV: LinkedIn- en Instagram-posts blijven 2 maanden staan'
+  ]],
   ['1.5.0', '29 november 2026', [
     'TV: Installatie Radar met branchenieuws onder het NOS-nieuws (feeds in te stellen door beheerders)',
     'TV: berichten uit de app in het midden; het LinkedIn-blok toont alleen LinkedIn en Instagram',

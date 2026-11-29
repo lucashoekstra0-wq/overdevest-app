@@ -682,10 +682,10 @@ begin
                    from public.posts po join public.profiles p on p.id = po.author
                    where po.category = 'foto' and po.created_at > now() - interval '7 days'
                    order by (select count(*) from public.likes l where l.post_id = po.id) desc, po.created_at desc limit 1),
-    -- LinkedIn/Instagram van de laatste 30 dagen (nieuwste eerst)
+    -- LinkedIn/Instagram van de laatste 2 maanden (nieuwste eerst)
     'social', (select coalesce(jsonb_agg(h), '[]') from (
                  select platform, url, body, image_url, posted_on
-                 from public.social_highlights where posted_on > d - 30
+                 from public.social_highlights where posted_on > d - 61
                  order by posted_on desc, id desc limit 6) h),
     -- Berichten uit de app (Social) van de laatste 14 dagen, voor het midden van de TV
     'posts', (select coalesce(jsonb_agg(x), '[]') from (

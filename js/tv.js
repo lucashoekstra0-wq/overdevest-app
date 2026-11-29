@@ -144,7 +144,7 @@ function winnerTile(ic, name, sub) {
     <span class="muted" style="font-size:18px">${esc(sub)}</span></span></div>`;
 }
 
-// ---- LinkedIn / Instagram (laatste 30 dagen), om de beurt ----
+// ---- LinkedIn / Instagram (laatste 2 maanden), om de beurt ----
 let socialItems = [];
 function buildSocial() {
   socialItems = (data.social || []).map(p => ({ kind: p.platform, img: p.image_url, body: p.body }));
@@ -322,6 +322,15 @@ async function loadWeather() {
   } catch { /* geen weer, geen probleem */ }
 }
 
+// Beide nieuwsbalken lopen even snel: de duur hangt af van de lengte van de tekst
+const TICK_SPEED = 90; // pixels per seconde
+function setSpeed(t) {
+  requestAnimationFrame(() => {
+    const w = t.scrollWidth / 2; // de inhoud staat er twee keer in
+    t.style.setProperty('--dur', `${Math.max(20, Math.round(w / TICK_SPEED))}s`);
+  });
+}
+
 // ---- NOS-nieuws via de Supabase-functie "nos" ----
 async function loadNews() {
   try {
@@ -332,7 +341,7 @@ async function loadNews() {
     const html = items.slice(0, 12).map(i => `<span><strong style="color:#C93A1F">${hm(i.date)}</strong> ${esc(i.title)}</span>`).join('');
     const t = $('ticker');
     t.innerHTML = html + html;
-    t.style.setProperty('--dur', `${Math.max(60, items.length * 9)}s`);
+    setSpeed(t);
   } catch {
     $('ticker').innerHTML = '<span>Het laatste nieuws lees je op nos.nl</span><span>Het laatste nieuws lees je op nos.nl</span>';
   }
@@ -348,8 +357,8 @@ async function loadRadar() {
     const html = items.map(i => `<span><strong style="color:#0B7285">${esc(i.source)}</strong> ${esc(i.title)}</span>`).join('');
     const t = $('radar');
     t.innerHTML = html + html;
-    t.style.setProperty('--dur', `${Math.max(80, items.length * 11)}s`);
     $('radarbar').style.display = 'flex';
+    setSpeed(t);
   } catch {
     $('radarbar').style.display = 'none';
   }
