@@ -115,7 +115,7 @@ export async function render(el, ctx) {
         if (p?.image_path) await sb.storage.from('photos').remove([p.image_path]);
         render(el, ctx);
       }
-      if (b.dataset.act === 'congrats') { body.value = `Gefeliciteerd ${b.dataset.name}! 🎉`; body.focus(); }
+      if (b.dataset.act === 'congrats') { body.value = `Gefeliciteerd ${b.dataset.name}!`; body.focus(); }
     } catch (err) { toast(err.message, true); }
   };
 }

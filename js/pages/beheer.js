@@ -336,6 +336,7 @@ async function social(el, ctx) {
 async function tv(el, ctx) {
   const row = await q(sb.from('settings').select('value').eq('key', 'tv_key').single());
   const weather = (await q(sb.from('settings').select('value').eq('key', 'weather').maybeSingle()))?.value || {};
+  const radar = (await q(sb.from('settings').select('value').eq('key', 'radar_feeds').maybeSingle()))?.value || [];
   const key = row.value;
   const base = location.origin + location.pathname.replace(/index\.html$/, '');
   const url = `${base}tv.html?key=${encodeURIComponent(key)}`;
@@ -356,7 +357,26 @@ async function tv(el, ctx) {
       <label class="field" for="wp">Plaats van kantoor</label>
       <input class="input" id="wp" name="place" required placeholder="Bijv. Utrecht" value="${esc(weather.name || '')}">
       <button class="btn navy block" type="submit" style="margin-top:12px">Opslaan</button>
+    </form>
+    <form class="section card" id="rf">
+      <h2>Installatie Radar</h2>
+      <p class="small muted" style="margin-top:4px">Branchenieuws onder het NOS-nieuws op de TV. Eén feed per regel: naam | link naar de RSS-feed. Laat leeg om de balk te verbergen.</p>
+      <textarea class="input" name="feeds" rows="6" style="margin-top:10px;font-size:14px" aria-label="Feeds">${esc(radar.map(f => `${f.name} | ${f.url}`).join('\n'))}</textarea>
+      <button class="btn navy block" type="submit" style="margin-top:12px">Opslaan</button>
     </form>`;
+  el.querySelector('#rf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const feeds = new FormData(e.target).get('feeds').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+        const [a, b] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['', l];
+        const url = new URL(b); // geeft een fout bij een ongeldige link
+        url.searchParams.delete('utm_source');
+        return { name: a || url.hostname.replace(/^www\./, ''), url: url.href };
+      });
+      await q(sb.from('settings').upsert({ key: 'radar_feeds', value: feeds }));
+      toast('Opgeslagen. De TV haalt het nieuws binnen een kwartier op.'); tv(el, ctx);
+    } catch (err) { toast(err instanceof TypeError ? 'Een van de links is ongeldig.' : err.message, true); }
+  });
   el.querySelector('#wf').addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = new FormData(e.target).get('place').trim();

@@ -54,8 +54,8 @@ async function start() {
 async function boot(session) {
   try {
     const me = await q(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle());
-    if (!me) throw new Error('Je account is nog niet compleet. Neem contact op met Lucas of Dennis.');
-    if (!me.active) throw new Error('Je account wacht op goedkeuring door Lucas of Dennis. Zodra je bent goedgekeurd, kun je hier opnieuw inloggen.');
+    if (!me) throw new Error('Je account is nog niet compleet. Neem contact op met een beheerder.');
+    if (!me.active) throw new Error('Je account wacht op goedkeuring door een beheerder. Zodra je bent goedgekeurd, kun je hier opnieuw inloggen.');
     // Na een wachtwoord-reset eerst zelf een nieuw wachtwoord kiezen, daarna (eenmalig) de voorwaarden
     if (me.must_reset) return showNewPassword(me, session);
     if (!me.terms_at) return showTerms(me, session);
@@ -113,10 +113,10 @@ export const TERMS = `
     <li><strong>Wat we bewaren:</strong> je naam en werkadres, en wat je zelf invult (aanwezigheid, lunch, reserveringen, berichten, foto's, punten). Je verjaardag alleen als je die invult.</li>
     <li><strong>Wie het ziet:</strong> alleen collega's met een goedgekeurd account. Op het TV-scherm in de kantine staan alleen voornamen. Ideeën uit de ideeënbox lezen alleen de beheerders.</li>
     <li><strong>Netjes gebruiken:</strong> deel geen vertrouwelijke informatie van klanten of projecten en plaats alleen foto's waarvoor dat mag. Wees respectvol; beheerders kunnen berichten weghalen.</li>
-    <li><strong>Meldingen:</strong> je kiest zelf welke meldingen je krijgt, via je profiel.</li>
-    <li><strong>Uit dienst:</strong> dan wordt je account uitgezet. Wil je dat je gegevens verwijderd worden, vraag het Lucas of Dennis.</li>
+    <li><strong>Meldingen:</strong> je zet ze zelf aan of uit, via je profiel.</li>
+    <li><strong>Uit dienst:</strong> dan wordt je account uitgezet. Wil je dat je gegevens verwijderd worden, vraag het een beheerder.</li>
   </ul>
-  <p>Vragen? Stel ze aan Lucas of Dennis.</p>`;
+  <p>Vragen? Stel ze aan een beheerder.</p>`;
 
 function showTerms(me, session) {
   app.innerHTML = `<div class="login"><div class="card">
@@ -160,12 +160,12 @@ function showLogin(step = 'login', email = '') {
           <label class="field" for="password2">Herhaal wachtwoord</label>
           <input class="input" id="password2" name="password2" type="password" required minlength="8" autocomplete="new-password">
           <button class="btn primary block" type="submit" style="margin-top:14px">Account aanmaken</button>
-          <p class="small muted" style="margin-top:10px">Alleen @${esc(ALLOWED_DOMAIN)}-adressen. Na het aanmaken keurt Lucas of Dennis je account goed.</p>
+          <p class="small muted" style="margin-top:10px">Alleen @${esc(ALLOWED_DOMAIN)}-adressen. Na het aanmaken keurt een beheerder je account goed.</p>
           <button class="linkbtn" type="button" id="switch" style="margin-top:6px">Ik heb al een account</button>
         ` : `
           <button class="btn primary block" type="submit" style="margin-top:14px">Inloggen</button>
           <button class="linkbtn" type="button" id="switch" style="margin-top:6px">Nog geen account? Maak er een aan</button>
-          <p class="small muted" style="margin-top:6px">Wachtwoord vergeten? Vraag Lucas of Dennis om je account te resetten.</p>
+          <p class="small muted" style="margin-top:6px">Wachtwoord vergeten? Vraag een beheerder om je wachtwoord te resetten.</p>
         `}
       </form>
     </div>`;

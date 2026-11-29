@@ -9,6 +9,21 @@ const firstName = (n) => String(n || '').split(' ')[0];
 const DAYS = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const key = new URLSearchParams(location.search).get('key') || '';
+
+// Lijn-iconen in plaats van emoji's
+const PATHS = {
+  crown: '<path d="M2 8l5 4 5-7 5 7 5-4-2 11H4z"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  partly: '<path d="M8 4.5a4 4 0 0 1 6.3 2.4"/><path d="M3.5 8.5h1.5M6 3l1 1.2"/><path d="M7 19h10a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 19z"/>',
+  cloud: '<path d="M7 19h10a4.5 4.5 0 0 0 .4-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 7 19z"/>',
+  fog: '<path d="M4 9h16M2 13h20M4 17h16"/>',
+  rain: '<path d="M7 15h10a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow: '<path d="M7 14h10a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01"/>',
+  storm: '<path d="M7 14h10a4 4 0 0 0 .3-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14z"/><path d="M12 15l-2 4h3l-2 4"/>'
+};
+const ico = (n, size = 40, color = 'currentColor') =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0">${PATHS[n] || ''}</svg>`;
 const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
 
 // ---- Schaal 1920x1080 naar elk scherm ----
@@ -63,13 +78,13 @@ function paint() {
     const next = list.find(b => new Date(b.start) > now);
     const soon = !cur && next && new Date(next.start) - now <= 15 * 60000; // begint binnen 15 minuten
     const status = cur ? `bezet tot ${hm(cur.end)}` : soon ? `gereserveerd ${hm(next.start)}` : next ? `vrij tot ${hm(next.start)}` : 'vrij';
-    const upcoming = list.filter(b => b !== cur).slice(0, 2);
+    const upcoming = list.filter(b => b !== cur).slice(0, cur ? 0 : 1); // compact: nu, of de eerstvolgende
     return `<li class="room" style="flex-wrap:wrap"><span class="dot" style="background:${cur ? '#E5482D' : soon ? '#F2A33A' : '#0FA3B8'}"></span>
-      <span style="flex:1;font-size:26px;font-weight:700">${esc(r.name)}</span>
-      <span style="font-size:22px;color:${cur ? '#C9D7E4' : '#9EE3EC'}">${status}</span>
+      <span style="flex:1;font-size:24px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.name)}</span>
+      <span style="font-size:20px;color:${cur ? '#C9D7E4' : '#9EE3EC'};white-space:nowrap">${status}</span>
       ${cur || upcoming.length ? `<span style="flex-basis:100%;padding-left:30px;font-size:20px;color:#C9D7E4;line-height:1.35">
-        ${cur ? `<span style="display:block">Nu: ${esc(cur.title)}${cur.who ? ` · ${esc(cur.who)}` : ''}</span>` : ''}
-        ${upcoming.map(b => `<span style="display:block">${hm(b.start)}–${hm(b.end)} ${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}
+        ${cur ? `<span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Nu: ${esc(cur.title)}${cur.who ? ` · ${esc(cur.who)}` : ''}${list.find(b => b !== cur) ? ` · daarna ${hm(list.find(b => b !== cur).start)}` : ''}</span>` : ''}
+        ${upcoming.map(b => `<span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hm(b.start)}–${hm(b.end)} ${esc(b.title)}${b.who ? ` · ${esc(b.who)}` : ''}</span>`).join('')}
       </span>` : ''}</li>`;
   }).join('');
 
@@ -79,20 +94,22 @@ function paint() {
   const week = (d.week || []).map(w => ({ ...w, at: new Date(w.at) }));
   const today = [];
   const hol = holidayOn(todayDate);
-  if (hol) today.push(['🎉', hol]);
-  (d.birthdays || []).filter(b => b.date === d.today).forEach(b => today.push(['🎂', `${firstName(b.name)} is jarig!`]));
-  // Lunch (tafel en airfryer) staat groot in het midden
+  if (hol) today.push(['Feestdag', hol]);
+  (d.birthdays || []).filter(b => b.date === d.today).forEach(b => today.push(['Jarig', firstName(b.name)]));
+  const from = d.duties_from || {};
+  if (d.duties?.tafel) today.push(['Tafel', `${firstName(d.duties.tafel)}${from.tafel ? ` (nam over van ${firstName(from.tafel)})` : ''}`]);
+  if (d.snack_day && d.duties?.airfryer) today.push(['Airfryer', `${firstName(d.duties.airfryer)}${from.airfryer ? ` (nam over van ${firstName(from.airfryer)})` : ''}`]);
   (d.agenda || []).forEach(a => today.push([hm(a.time), a.title + (a.location ? ` · ${a.location}` : '')]));
   $('agenda').innerHTML = today.length
-    ? today.slice(0, 3).map(([t, s]) => `<li class="wk"><strong>${esc(t)}</strong><span class="clamp" style="-webkit-line-clamp:1">${esc(s)}</span></li>`).join('')
+    ? today.slice(0, 4).map(([t, s]) => `<li class="wk"><strong>${esc(t)}</strong><span class="clamp" style="-webkit-line-clamp:1">${esc(s)}</span></li>`).join('')
     : '<li class="muted" style="font-size:22px">Geen bijzonderheden</li>';
 
   // ---- Deze week (morgen t/m 6 dagen vooruit) ----
   const rows = [];
-  upcomingHolidays(7, todayDate).filter(h => dayKey(h.date) !== todayKey).forEach(h => rows.push({ at: h.date, t: `🎉 ${h.name}` }));
+  upcomingHolidays(7, todayDate).filter(h => dayKey(h.date) !== todayKey).forEach(h => rows.push({ at: h.date, t: h.name }));
   week.filter(w => dayKey(w.at) !== todayKey).forEach(w => rows.push({
     at: w.at,
-    t: w.kind === 'verjaardag' ? `🎂 ${firstName(w.title)} jarig` : `${hm(w.at)} ${w.title}${w.location ? ` · ${w.location}` : ''}${w.going ? ` (${w.going})` : ''}`
+    t: w.kind === 'verjaardag' ? `${firstName(w.title)} jarig` : `${hm(w.at)} ${w.title}${w.location ? ` · ${w.location}` : ''}${w.going ? ` (${w.going})` : ''}`
   }));
   (d.polls || []).filter(p => p.closes_at).forEach(p => rows.push({ at: new Date(p.closes_at), t: `Poll sluit: ${p.question}` }));
   rows.sort((a, b) => a.at - b.at);
@@ -103,8 +120,8 @@ function paint() {
   // ---- Collega van de week + darts ----
   const w = d.last_winner, dc = d.darts_champ;
   $('winner').innerHTML = w || dc ? `<div style="display:flex;gap:12px;margin-top:14px">
-      ${w ? winnerTile('👑', firstName(w.name), `collega vorige week · ${w.points} pt`) : ''}
-      ${dc ? winnerTile('🎯', firstName(dc.name), `dartkampioen · ${dc.wins} winst`) : ''}</div>`
+      ${w ? winnerTile('crown', firstName(w.name), `collega vorige week · ${w.points} pt`) : ''}
+      ${dc ? winnerTile('target', firstName(dc.name), `dartkampioen · ${dc.wins} winst`) : ''}</div>`
     : `<div class="muted" style="font-size:22px;margin-top:10px">Verdien punten met klusjes, koffie en de lunchtafel!</div>`;
   const medal = ['#FFC857', '#C9D2DC', '#E9A27A'];
   const row = (name, val, i) => `<li class="rank">
@@ -122,35 +139,16 @@ function paint() {
 
 function winnerTile(ic, name, sub) {
   return `<div style="flex:1;display:flex;align-items:center;gap:12px;padding:12px 14px;background:#0B2E4F;border-radius:18px;min-width:0">
-    <span style="font-size:34px">${ic}</span>
+    ${ico(ic, 36, '#FFC857')}
     <span style="min-width:0"><strong class="display" style="display:block;font-size:36px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</strong>
     <span class="muted" style="font-size:18px">${esc(sub)}</span></span></div>`;
 }
 
-// ---- LinkedIn-posts en projectfoto's (laatste 30 dagen), om en om ----
+// ---- LinkedIn / Instagram (laatste 30 dagen), om de beurt ----
 let socialItems = [];
-const photoCache = new Map(); // pad -> object-URL of 'laden'
 function buildSocial() {
-  const li = (data.social || []).map(p => ({ kind: p.platform, img: p.image_url, body: p.body, date: p.posted_on }));
-  const pr = (data.projects || []).map(p => ({ kind: 'project', path: p.image_path, body: p.body, name: p.name, date: p.created_at }));
-  socialItems = [];
-  for (let i = 0; i < Math.max(li.length, pr.length); i++) {
-    if (li[i]) socialItems.push(li[i]);
-    if (pr[i]) socialItems.push(pr[i]);
-  }
+  socialItems = (data.social || []).map(p => ({ kind: p.platform, img: p.image_url, body: p.body }));
   paintSocial();
-}
-
-async function projectPhoto(path) {
-  if (photoCache.has(path)) return photoCache.get(path);
-  photoCache.set(path, 'laden');
-  try {
-    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/photos/${path}`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
-    if (!r.ok) throw new Error();
-    photoCache.set(path, URL.createObjectURL(await r.blob()));
-    paintSocial();
-  } catch { photoCache.set(path, ''); }
-  return photoCache.get(path);
 }
 
 function paintSocial() {
@@ -158,26 +156,31 @@ function paintSocial() {
   if (!socialItems.length) {
     el.innerHTML = `<div class="eyebrow" style="color:#0B7285">Volg Overdevest</div>
       <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;font-size:30px;font-weight:600">
-        <span>Volg ons op LinkedIn en Instagram</span><span style="font-size:22px;color:#4A5A6B">Plaats projectfoto's in de app (categorie Projecten), dan komen ze hier</span></div>`;
+        <span>Volg ons op LinkedIn en Instagram</span><span style="font-size:22px;color:#4A5A6B">linkedin.com/company/overdevestadviseurs</span></div>`;
     return;
   }
   const p = socialItems[socialIdx % socialItems.length];
-  const label = p.kind === 'project' ? 'Project' : p.kind === 'linkedin' ? 'LinkedIn' : 'Instagram';
-  const color = p.kind === 'project' ? '#0B7285' : p.kind === 'linkedin' ? '#0B2E4F' : '#C93A1F';
-  let img = p.img;
-  if (p.kind === 'project') {
-    img = photoCache.get(p.path);
-    if (img === undefined) projectPhoto(p.path);
-    if (img === 'laden') img = undefined;
-  }
+  const li = p.kind === 'linkedin';
   el.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="eyebrow" style="color:#0B7285">${p.kind === 'project' ? `Project · ${esc(p.name)}` : 'Volg Overdevest'}</div>
-      <span style="font-size:20px;font-weight:700;color:#fff;border-radius:14px;padding:6px 14px;background:${color}">${label}</span>
+      <div class="eyebrow" style="color:#0B7285">Volg Overdevest</div>
+      <span style="font-size:20px;font-weight:700;color:#fff;border-radius:14px;padding:6px 14px;background:${li ? '#0B2E4F' : '#C93A1F'}">${li ? 'LinkedIn' : 'Instagram'}</span>
     </div>
-    ${img ? `<img src="${esc(img)}" alt="" style="height:36%;min-height:0;width:100%;object-fit:cover;margin-top:14px;border-radius:18px;flex-shrink:0">`
-      : `<div class="placeholder" style="height:36%;margin-top:14px;border-radius:18px;flex-shrink:0">${label}</div>`}
-    <div class="clamp" style="-webkit-line-clamp:6;font-size:22px;font-weight:500;line-height:1.35;margin-top:14px;min-height:0">${esc(p.body || '')}</div>`;
+    ${p.img ? `<img src="${esc(p.img)}" alt="" style="height:40%;min-height:0;width:100%;object-fit:cover;margin-top:14px;border-radius:18px;flex-shrink:0">` : ''}
+    <div class="clamp" style="-webkit-line-clamp:${p.img ? 6 : 12};font-size:23px;font-weight:500;line-height:1.35;margin-top:14px;min-height:0">${esc(p.body || '')}</div>`;
+}
+
+// Foto's bij berichten uit de app (privé opslag; de TV mag foto's van de laatste 30 dagen zien)
+const photoCache = new Map(); // pad -> object-URL, 'laden' of ''
+async function loadPhoto(path) {
+  if (photoCache.has(path)) return;
+  photoCache.set(path, 'laden');
+  try {
+    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/photos/${path}`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } });
+    if (!r.ok) throw new Error();
+    photoCache.set(path, URL.createObjectURL(await r.blob()));
+    lastSig = ''; buildSlides(Date.now() + clockSkew);
+  } catch { photoCache.set(path, ''); }
 }
 
 // ---- Spotlight (midden) ----
@@ -190,11 +193,12 @@ function buildSlides(now) {
   if (hour < 15 && (d.duties?.tafel || d.snack_day)) {
     const totals = Object.entries(d.snack_totals || {}).map(([k, v]) => `${v}× ${k.toLowerCase()}`).join(' · ');
     const t = d.duties?.tafel ? firstName(d.duties.tafel) : null, a = d.duties?.airfryer ? firstName(d.duties.airfryer) : null;
+    const from = d.duties_from || {};
     slides.push(`<div class="slide" style="background:${d.snack_day ? '#C93A1F' : '#123A60'}">
       <span class="ring" style="right:-80px;top:-90px;width:380px;height:420px;border-width:56px;border-color:${d.snack_day ? '#0B2E4F' : '#E5482D'};border-radius:96px"></span>
-      <div class="eyebrow" style="position:relative;color:#fff">${d.snack_day ? 'Airfryer-lunch' : 'Lunch vandaag'}${d.lunch_count ? ` · ${d.lunch_count} eten mee` : ''}</div>
+      <div class="eyebrow" style="position:relative;color:#fff">${d.snack_day ? 'Airfryer-lunch' : 'Lunch vandaag'}${d.lunch_count ? ` · ${d.lunch_count} eten mee` : ''}${from.tafel ? ` · overgenomen van ${esc(firstName(from.tafel))}` : ''}</div>
       <div class="big" style="position:relative">${t ? `${esc(t)} dekt<br>de tafel` : 'Kroket of<br>frikandel?'}</div>
-      <div class="sub" style="position:relative">${a ? `Airfryer: ${esc(a)}` : ''}${a && (totals || d.snack_day) ? ' · ' : ''}${d.snack_day ? (totals ? esc(totals) : `Bestel in de app vóór ${esc(d.lunch_deadline)}`) : ''}${!a && !d.snack_day ? 'Niet gekund? Neem een beurt over in de app en verdien punten' : ''}</div></div>`);
+      <div class="sub" style="position:relative">${a ? `Airfryer: ${esc(a)}${from.airfryer ? ` (nam over van ${esc(firstName(from.airfryer))})` : ''}` : ''}${a && (totals || d.snack_day) ? ' · ' : ''}${d.snack_day ? (totals ? esc(totals) : `Bestel in de app vóór ${esc(d.lunch_deadline)}`) : ''}${!a && !d.snack_day ? 'Niet gekund? Neem een beurt over in de app en verdien punten' : ''}</div></div>`);
   }
 
   // Polls
@@ -224,15 +228,21 @@ function buildSlides(now) {
       <div class="sub muted" style="position:relative">${a.going} aanmelding${a.going === 1 ? '' : 'en'} · meld je aan via Agenda</div></div>`);
   });
 
-  // Feestdag in de komende 7 dagen
-  const h = upcomingHolidays(7, new Date(now))[0];
-  if (h) {
-    const days = Math.round((h.date - new Date(new Date(now).toDateString())) / 86400000);
-    slides.push(`<div class="slide" style="background:#FFC857;color:#0B2E4F">
-      <span class="ring" style="right:-70px;top:-80px;width:360px;height:400px;border-width:56px;border-color:#E5482D;border-radius:96px"></span>
-      <div class="eyebrow" style="position:relative;color:#0B2E4F">${days === 0 ? 'Vandaag' : days === 1 ? 'Morgen' : `Over ${days} dagen`} · ${esc(h.date.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }))}</div>
-      <div class="big" style="position:relative">${esc(h.name)}</div></div>`);
-  }
+  // Berichten uit de app (Social), voor updates aan iedereen
+  const CAT = { algemeen: 'Algemeen', projecten: 'Project', kantoor: 'Kantoor', activiteiten: 'Activiteit', foto: 'Foto' };
+  (d.posts || []).slice(0, 4).forEach(p => {
+    if (p.image_path) loadPhoto(p.image_path);
+    const img = p.image_path ? photoCache.get(p.image_path) : '';
+    const hasImg = img && img !== 'laden';
+    slides.push(`<div class="slide" style="background:#fff;color:#0B2E4F;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:40px;padding:48px">
+      ${hasImg ? `<img src="${esc(img)}" alt="" style="width:50%;object-fit:cover;border-radius:24px;flex-shrink:0">` : ''}
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;min-width:0;position:relative">
+        ${hasImg ? '' : '<span class="ring" style="right:-110px;top:-110px;width:300px;height:330px;border-width:48px;border-color:#0FA3B8;border-radius:80px"></span>'}
+        <div class="eyebrow" style="position:relative;color:#C93A1F">${esc(CAT[p.category] || 'Bericht')} · ${esc(p.name)}</div>
+        <div class="clamp" style="position:relative;-webkit-line-clamp:${hasImg ? 9 : 6};font-size:${hasImg ? 34 : 52}px;font-weight:600;line-height:1.25;margin-top:14px">${esc(p.body || '')}</div>
+        <div class="sub" style="position:relative;color:#4A5A6B;font-size:24px">Bekijk en reageer in de app${p.likes ? ` · ${p.likes} likes` : ''}</div>
+      </div></div>`);
+  });
 
   // Verjaardagen
   (d.birthdays || []).slice(0, 2).forEach(b => {
@@ -283,11 +293,11 @@ setInterval(() => { socialIdx++; paintSocial(); }, 15000);
 
 // ---- Weer (Open-Meteo, geen sleutel nodig) ----
 const WMO = [
-  [[0], '☀️', 'Zonnig'], [[1], '🌤️', 'Licht bewolkt'], [[2], '⛅', 'Half bewolkt'], [[3], '☁️', 'Bewolkt'],
-  [[45, 48], '🌫️', 'Mist'], [[51, 53, 55, 56, 57], '🌦️', 'Motregen'], [[61, 63, 65, 66, 67, 80, 81, 82], '🌧️', 'Regen'],
-  [[71, 73, 75, 77, 85, 86], '❄️', 'Sneeuw'], [[95, 96, 99], '⛈️', 'Onweer']
+  [[0], 'sun', 'Zonnig'], [[1], 'partly', 'Licht bewolkt'], [[2], 'partly', 'Half bewolkt'], [[3], 'cloud', 'Bewolkt'],
+  [[45, 48], 'fog', 'Mist'], [[51, 53, 55, 56, 57], 'rain', 'Motregen'], [[61, 63, 65, 66, 67, 80, 81, 82], 'rain', 'Regen'],
+  [[71, 73, 75, 77, 85, 86], 'snow', 'Sneeuw'], [[95, 96, 99], 'storm', 'Onweer']
 ];
-const wmo = (c) => WMO.find(([codes]) => codes.includes(c)) || [[], '🌡️', ''];
+const wmo = (c) => WMO.find(([codes]) => codes.includes(c)) || [[], 'cloud', ''];
 
 async function loadWeather() {
   const w = data?.weather;
@@ -301,11 +311,11 @@ async function loadWeather() {
     const i = later ? 1 : 0;
     const [, ic2] = wmo(dl.weather_code[i]);
     $('weather').innerHTML = `
-      <span style="font-size:84px;line-height:1">${ic}</span>
+      ${ico(ic, 84, '#fff')}
       <span><span class="display" style="display:block;font-size:72px;font-weight:700;line-height:.9">${Math.round(c.temperature_2m)}°</span>
       <span class="muted" style="font-size:22px;font-weight:600">${esc(txt)} · ${esc(w.name)}</span></span>
       <span style="border-left:2px solid rgba(255,255,255,.2);padding-left:22px;font-size:22px;line-height:1.45" class="muted">
-        <strong style="color:#fff">${later ? 'Morgen' : 'Vandaag'} ${ic2}</strong><br>
+        <strong style="color:#fff;display:inline-flex;align-items:center;gap:8px">${later ? 'Morgen' : 'Vandaag'} ${ico(ic2, 26, '#fff')}</strong><br>
         ${Math.round(dl.temperature_2m_min[i])}° / ${Math.round(dl.temperature_2m_max[i])}°<br>
         ${dl.precipitation_probability_max[i] ?? 0}% kans op regen</span>`;
     $('weather').style.display = 'flex';
@@ -328,7 +338,25 @@ async function loadNews() {
   }
 }
 
-loadFeed(); loadNews();
+// ---- Installatie Radar (branchenieuws) via de Supabase-functie "radar" ----
+async function loadRadar() {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/radar`, { headers });
+    if (!r.ok) throw new Error();
+    const items = await r.json();
+    if (!items.length) throw new Error();
+    const html = items.map(i => `<span><strong style="color:#0B7285">${esc(i.source)}</strong> ${esc(i.title)}</span>`).join('');
+    const t = $('radar');
+    t.innerHTML = html + html;
+    t.style.setProperty('--dur', `${Math.max(80, items.length * 11)}s`);
+    $('radarbar').style.display = 'flex';
+  } catch {
+    $('radarbar').style.display = 'none';
+  }
+}
+
+loadFeed(); loadNews(); loadRadar();
+setInterval(loadRadar, 15 * 60 * 1000);
 // Elke 20 seconden nieuwe gegevens, en meteen als het scherm weer zichtbaar wordt
 setInterval(loadFeed, 20 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadFeed(); });

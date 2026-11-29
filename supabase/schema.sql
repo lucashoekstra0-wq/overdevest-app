@@ -638,6 +638,10 @@ begin
         where lo.day = d and lo.joins group by key) t join public.snacks s on s.id = t.sid where t.qty > 0),
     'duties', (select coalesce(jsonb_object_agg(du.kind, p.full_name), '{}')
                from public.duties du join public.profiles p on p.id = du.user_id where du.day = d),
+    -- Van wie de beurt is overgenomen (alleen als dat zo is)
+    'duties_from', (select coalesce(jsonb_object_agg(du.kind, o.full_name), '{}')
+               from public.duties du join public.profiles o on o.id = du.original_user
+               where du.day = d and du.original_user is not null and du.original_user <> du.user_id),
     'rooms', (select coalesce(jsonb_agg(jsonb_build_object(
                 'name', r.name,
                 'busy_until', (select b.ends_at from public.bookings b where b.room_id = r.id
@@ -683,12 +687,13 @@ begin
                  select platform, url, body, image_url, posted_on
                  from public.social_highlights where posted_on > d - 30
                  order by posted_on desc, id desc limit 6) h),
-    -- Projectfoto's uit de app van de laatste 30 dagen
-    'projects', (select coalesce(jsonb_agg(x), '[]') from (
-                 select split_part(p.full_name, ' ', 1) as name, po.body, po.image_path, po.created_at
+    -- Berichten uit de app (Social) van de laatste 14 dagen, voor het midden van de TV
+    'posts', (select coalesce(jsonb_agg(x), '[]') from (
+                 select split_part(p.full_name, ' ', 1) as name, po.category, po.body, po.image_path, po.created_at,
+                        (select count(*) from public.likes l where l.post_id = po.id) as likes
                  from public.posts po join public.profiles p on p.id = po.author
-                 where po.category = 'projecten' and po.image_path is not null and po.created_at > now() - interval '30 days'
-                 order by po.created_at desc limit 6) x),
+                 where po.created_at > now() - interval '14 days' and (po.image_path is not null or length(po.body) > 0)
+                 order by po.pinned desc, po.created_at desc limit 6) x),
     -- Komende 7 dagen: activiteiten en verjaardagen
     'week', (select coalesce(jsonb_agg(x order by x.at), '[]') from (
                  select a.starts_at as at, 'activiteit' as kind, a.title, a.location,
@@ -767,7 +772,9 @@ insert into public.settings (key, value) values
   ('weather', '{}'),
   -- Adres van de functie "push" (leeg = geen pushmeldingen) en de openbare VAPID-sleutel
   ('push_url', '""'),
-  ('vapid_public', '""')
+  ('vapid_public', '""'),
+  -- Installatie Radar op de TV (onder het NOS-nieuws); aan te passen in Beheer > TV-scherm
+  ('radar_feeds', '[{"name": "Installatie.nl", "url": "https://www.installatie.nl/feed/"}, {"name": "TVVL", "url": "https://tvvl.nl/feed/"}, {"name": "Installatie & Bouw", "url": "https://installatieenbouw.nl/feed/"}, {"name": "IPLO", "url": "https://iplo.nl/nieuws/?rss=true"}]')
 on conflict (key) do nothing;
 
 create or replace function public.pv(k text) returns int
@@ -978,17 +985,20 @@ alter table public.push_log enable row level security;
 create or replace function public.push_event() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
-  url text := public.setting('push_url') #>> '{}';
+  url text;
   rid text;
 begin
-  if url is null or url = '' then return null; end if;
-  rid := case tg_table_name
-    when 'duties' then new.day || '|' || new.kind
-    else (to_jsonb(new) ->> 'id') end;
+  -- Alles in een vangnet: meldingen mogen het opslaan nooit blokkeren
   begin
+    url := public.setting('push_url') #>> '{}';
+    if url is null or url = '' then return null; end if;
+    -- via to_jsonb, want niet elke tabel heeft dezelfde kolommen
+    rid := case tg_table_name
+      when 'duties' then (to_jsonb(new) ->> 'day') || '|' || (to_jsonb(new) ->> 'kind')
+      else (to_jsonb(new) ->> 'id') end;
     perform net.http_post(url := url, headers := '{"Content-Type": "application/json"}'::jsonb,
       body := jsonb_build_object('table', tg_table_name, 'op', tg_op, 'id', rid));
-  exception when others then null; -- meldingen mogen het opslaan nooit blokkeren
+  exception when others then null;
   end;
   return null;
 end $$;
@@ -1009,12 +1019,11 @@ create trigger push_event after insert on public.profiles for each row execute f
 create trigger push_event after insert on public.ideas for each row execute function public.push_event();
 
 -- ---------------------------------------------------------------------
---  TV: projectfoto's van de laatste 30 dagen mogen zonder inloggen getoond worden
+--  TV: foto's bij berichten van de laatste 30 dagen mogen zonder inloggen getoond worden
 -- ---------------------------------------------------------------------
 create or replace function public.is_tv_photo(path text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.posts where image_path = path and category = 'projecten'
-                 and created_at > now() - interval '30 days')
+  select exists (select 1 from public.posts where image_path = path and created_at > now() - interval '30 days')
 $$;
 do $$
 begin

@@ -13,16 +13,16 @@
   <style>
     html, body { margin: 0; height: 100%; background: #0B2E4F; overflow: hidden; cursor: none; }
     #stage { width: 1920px; height: 1080px; position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box;
-      padding: 44px 56px 0; background: #0B2E4F; color: #fff; font-family: Barlow, sans-serif; display: flex; flex-direction: column; gap: 30px; overflow: hidden; }
+      padding: 32px 56px 0; background: #0B2E4F; color: #fff; font-family: Barlow, sans-serif; display: flex; flex-direction: column; gap: 24px; overflow: hidden; }
     .eyebrow { font-size: 22px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9EE3EC; }
     .display { font-family: 'Saira Condensed', sans-serif; }
     .ring { position: absolute; border-style: solid; box-sizing: border-box; pointer-events: none; }
     .card { background: #123A60; border-radius: 32px; padding: 28px 30px; position: relative; overflow: hidden; }
     .card > *:not(.ring) { position: relative; }
-    header { display: flex; justify-content: space-between; align-items: center; height: 116px; }
+    header { display: flex; justify-content: space-between; align-items: center; height: 108px; }
     main { flex: 1; display: grid; grid-template-columns: 440px minmax(0, 1fr) 560px; gap: 30px; min-height: 0; }
     .col { display: flex; flex-direction: column; gap: 24px; min-height: 0; }
-    .room { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+    .room { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
     .room:last-child { border-bottom: 0; }
     .dot { width: 16px; height: 16px; border-radius: 8px; flex-shrink: 0; }
     .spot { padding: 0; display: flex; flex-direction: column; }
@@ -41,9 +41,13 @@
     .wk strong { width: 92px; flex-shrink: 0; color: #9EE3EC; }
     .clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
     .badge { width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; font: 700 22px Barlow; flex-shrink: 0; background: rgba(255,255,255,.12); }
-    footer { height: 84px; margin: 0 -56px; background: #fff; color: #0B2E4F; display: flex; align-items: center; overflow: hidden; }
+    footer { margin: 0 -56px; display: flex; flex-direction: column; }
+    .bar { height: 66px; background: #fff; color: #0B2E4F; display: flex; align-items: center; overflow: hidden; }
+    .bar.radar { background: #E3F5F8; border-top: 2px solid #C9D7E4; }
+    .bar .lbl { height: 100%; color: #fff; display: flex; align-items: center; padding: 0 28px; font-size: 22px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; flex-shrink: 0; position: relative; z-index: 1; width: 290px; box-sizing: border-box; }
+    .bar .src { height: 100%; background: #0B2E4F; color: #C9D7E4; display: flex; align-items: center; padding: 0 24px; font-size: 18px; flex-shrink: 0; position: relative; z-index: 1; }
     .ticker-wrap { flex: 1; overflow: hidden; }
-    .ticker { display: inline-flex; gap: 80px; white-space: nowrap; padding-left: 40px; font-size: 30px; font-weight: 600; animation: tick var(--dur, 80s) linear infinite; }
+    .ticker { display: inline-flex; gap: 80px; white-space: nowrap; padding-left: 40px; font-size: 26px; font-weight: 600; animation: tick var(--dur, 80s) linear infinite; }
     @keyframes tick { from { transform: translateX(0) } to { transform: translateX(-50%) } }
     .muted { color: #C9D7E4; }
     .placeholder { background: #DCE3EA; color: #4A5A6B; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; }
@@ -101,9 +105,16 @@
     </main>
 
     <footer>
-      <div style="height:100%;background:#C93A1F;color:#fff;display:flex;align-items:center;padding:0 32px;font-size:26px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;flex-shrink:0;position:relative;z-index:1">NOS Nieuws</div>
-      <div class="ticker-wrap"><div class="ticker" id="ticker"><span>Nieuws laden…</span></div></div>
-      <div style="height:100%;background:#0B2E4F;color:#C9D7E4;display:flex;align-items:center;padding:0 28px;font-size:20px;flex-shrink:0;position:relative;z-index:1">Bron: nos.nl</div>
+      <div class="bar">
+        <div class="lbl" style="background:#C93A1F">NOS Nieuws</div>
+        <div class="ticker-wrap"><div class="ticker" id="ticker"><span>Nieuws laden…</span></div></div>
+        <div class="src">nos.nl</div>
+      </div>
+      <div class="bar radar" id="radarbar" style="display:none">
+        <div class="lbl" style="background:#0B7285">Installatie Radar</div>
+        <div class="ticker-wrap"><div class="ticker" id="radar"></div></div>
+        <div class="src">branchenieuws</div>
+      </div>
     </footer>
     <div id="error"></div>
   </div>

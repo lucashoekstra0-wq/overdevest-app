@@ -2,6 +2,14 @@
 
 Kleine verbeteringen verhogen het laatste cijfer, nieuwe onderdelen het middelste cijfer. Een 2.0 komt alleen bij echt grote veranderingen.
 
+## 1.5.0 (29 november 2026)
+- TV: Installatie Radar met branchenieuws onder het NOS-nieuws (feeds in te stellen door beheerders)
+- TV: berichten uit de app in het midden; het LinkedIn-blok toont alleen LinkedIn en Instagram
+- TV: wie de tafel dekt en wie de airfryer doet staat bij Vandaag, ook als de beurt is overgenomen
+- TV: iconen in plaats van emoji’s, feestdagen alleen nog bij Deze week
+- Meldingen: gewoon aan of uit
+- Reparatie: ideeënbox, koffieverzoeken en nieuwe accounts konden niet worden opgeslagen
+
 ## 1.4.0 (29 november 2026)
 - Pushmeldingen op je telefoon (koffie, lunchroulette, activiteiten, punten)
 - Lunchroulette loot automatisch; beurt overnemen levert punten op

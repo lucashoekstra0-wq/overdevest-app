@@ -18,7 +18,7 @@ Interne app voor Overdevest Adviseurs: lunch en snacks, lunchroulette, boodschap
 ### 2. Database klaarzetten
 1. Open `supabase/schema.sql` en controleer bovenaan de twee regels onder **INSTELLINGEN**:
    - het e-maildomein (`overdevestadviseurs.nl`)
-   - de e-mailadressen van Lucas en Dennis, die automatisch beheerder worden
+   - de e-mailadressen van de beheerders (directie), die automatisch beheerder worden
 2. Ga in Supabase naar **SQL Editor**, klik op **New query**, plak het hele bestand en klik op **Run**.
    Je hoort "Success. No rows returned" te zien. Het bestand mag je later gerust nog eens uitvoeren.
 
@@ -59,7 +59,8 @@ Zonder feed-links tonen de app en de TV alleen de links naar de LinkedIn- en Ins
 ### 4c. Meldingen, automatische roulette en wachtwoord-reset
 1. Plaats de functie `push` (`supabase/functions/push/index.ts`) met **Verify JWT** uit.
 2. Plaats de functie `admin-users` (`supabase/functions/admin-users/index.ts`); **Verify JWT** mag aan blijven.
-3. Voer `supabase/v14-setup.sql` uit in de SQL Editor. Daarna zijn pushmeldingen actief en loot de lunchroulette automatisch op werkdagen.
+3. Plaats de functie `radar` (`supabase/functions/radar/index.ts`) met **Verify JWT** uit: die haalt het branchenieuws voor de Installatie Radar op.
+4. Voer `supabase/v14-setup.sql` uit in de SQL Editor. Daarna zijn pushmeldingen actief en loot de lunchroulette automatisch op werkdagen.
 De sleutels voor pushmeldingen maakt de functie zelf aan; daar hoef je niets voor te doen.
 
 ### 5. De app aan Supabase koppelen
@@ -92,7 +93,7 @@ Stuur de link rond. Iedereen logt in met het werkadres en zet de app op het begi
 - **iPhone:** Safari → deelknop → *Zet op beginscherm*
 - **Android:** Chrome → menu → *App installeren*
 
-Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). Collega's maken daarna een account aan en verschijnen bij **Beheer → Medewerkers** als "niet actief": zet **Actief** aan om ze toe te laten, en weer uit voor wie uit dienst gaat. Bij de eerste keer inloggen accepteert iedereen de korte gebruiksvoorwaarden.
+De beheerders maken als eerste hun account aan (zij worden direct beheerder). Collega's maken daarna een account aan en verschijnen bij **Beheer → Medewerkers** als "niet actief": zet **Actief** aan om ze toe te laten, en weer uit voor wie uit dienst gaat. Bij de eerste keer inloggen accepteert iedereen de korte gebruiksvoorwaarden.
 
 ---
 
@@ -110,9 +111,9 @@ Lucas en Dennis maken als eerste hun account aan (zij worden direct beheerder). 
 | **Foto van de week** | Plaats een foto in de categorie *Foto van de week*. De foto met de meeste likes van de afgelopen 7 dagen komt op de TV. |
 | **LinkedIn & Instagram** | LinkedIn-posts komen elke 2 uur automatisch binnen via de RSS.app-feed. Beheerders kunnen ook zelf een post neerzetten via *Beheer*. Instagram staat uit (geen feed-link). |
 | **Ideeënbox** | Op Home deelt iedereen ideeën. Alleen beheerders lezen ze, bij **Beheer → Ideeën**. |
-| **Meldingen** | Iedereen zet pushmeldingen zelf aan via het profiel en kiest welke (koffie, lunchroulette, activiteiten, punten). Op een iPhone werkt dit alleen als de app op het beginscherm staat. |
+| **Meldingen** | Iedereen zet pushmeldingen zelf aan of uit via het profiel (koffie, lunchroulette, activiteiten, punten). Op een iPhone werkt dit alleen als de app op het beginscherm staat. |
 | **Wachtwoord vergeten** | Een beheerder tikt bij **Beheer → Medewerkers** op *Wachtwoord resetten* en geeft het tijdelijke wachtwoord door. Bij het inloggen kiest de collega zelf een nieuw wachtwoord. |
-| **TV-scherm** | Ruimtes (live), vandaag en deze week (activiteiten, verjaardagen, feestdagen, polls), in het midden lunch, polls, activiteiten en feestdagen, rechts de punten- en dartstand en om en om LinkedIn-posts en projectfoto's van de laatste 30 dagen. Het weer verschijnt zodra een beheerder de plaats invult bij **Beheer → TV-scherm**. |
+| **TV-scherm** | Links de ruimtes (live), vandaag (wie de tafel dekt en de airfryer doet, ook bij een overgenomen beurt) en deze week (activiteiten, verjaardagen, feestdagen, polls). In het midden lunch, polls, activiteiten, verjaardagen en berichten uit de app. Rechts de punten- en dartstand en om de beurt LinkedIn- en Instagram-posts van de laatste 30 dagen. Onderin het NOS-nieuws en de Installatie Radar met branchenieuws; de feeds stellen beheerders in bij **Beheer → TV-scherm**. Het weer verschijnt zodra een beheerder de plaats invult bij **Beheer → TV-scherm**. |
 | **Versies** | Het versienummer staat onderaan het profiel, met "Wat is er nieuw". Kleine verbeteringen verhogen het laatste cijfer (1.4.1), nieuwe onderdelen het middelste (1.5.0); een 2.0 komt alleen bij echt grote veranderingen. Zie ook `CHANGELOG.md`. |
 
 ## Privacy (AVG)
@@ -139,6 +140,7 @@ supabase/functions/nos/index.ts   NOS-nieuwsfeed
 supabase/functions/push/          pushmeldingen
 supabase/functions/admin-users/   wachtwoord resetten door beheerders
 supabase/functions/social-sync/   LinkedIn/Instagram ophalen
+supabase/functions/radar/         Installatie Radar (branchenieuws)
 ```
 
 ## Later uitbreiden

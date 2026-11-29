@@ -103,7 +103,7 @@ export async function render(el, ctx) {
             <span class="small muted" style="display:block">${p.awarded_by ? `van ${esc(first(p.awarded_by))}` : 'automatisch'} · ${ago(p.created_at)}</span></span>
           <strong style="color:${p.amount > 0 ? '#0B7285' : '#C93A1F'}">${p.amount > 0 ? '+' : ''}${p.amount}</strong>
           ${me.is_admin ? `<button class="iconbtn" data-act="undo" data-id="${p.id}" aria-label="Punten weghalen">${icon('trash', 18)}</button>` : ''}</li>`).join('')
-        : '<li class="empty">Nog niks deze week. Afval weggebracht? Vraag Lucas of Dennis om punten!</li>'}
+        : '<li class="empty">Nog niks deze week. Afval weggebracht? Vraag een beheerder om punten!</li>'}
       </ul>
     </section>
 

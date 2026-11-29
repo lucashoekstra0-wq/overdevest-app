@@ -4,12 +4,6 @@ import { pushState, enablePush, disablePush, testPush } from '../push.js';
 import { VERSION, CHANGES } from '../version.js';
 import { TERMS } from '../app.js';
 
-const PREFS = [
-  ['koffie', 'Koffie', 'Als iemand koffie vraagt, en de status van jouw verzoek'],
-  ['lunch', 'Lunchroulette', 'Als jij de tafel dekt of bij de airfryer staat'],
-  ['agenda', 'Activiteiten en polls', 'Als er iets nieuws gepland of gevraagd wordt'],
-  ['werknemer', 'Punten', 'Als je punten krijgt']
-];
 
 export async function render(el, ctx) {
   const me = ctx.me;
@@ -17,9 +11,7 @@ export async function render(el, ctx) {
     q(sb.from('private_profiles').select('birthday').eq('user_id', me.id).maybeSingle()),
     pushState().catch(() => 'niet')
   ]);
-  const prefs = me.notify || {};
-  const prefList = me.is_admin ? [...PREFS, ['beheer', 'Beheer', 'Nieuwe accounts en ideeën']] : PREFS;
-  const pushText = { aan: 'Meldingen staan aan op dit apparaat.', uit: 'Meldingen staan uit op dit apparaat.', geblokkeerd: 'Meldingen zijn geblokkeerd. Zet ze aan via de instellingen van je telefoon of browser.', installeren: 'Op een iPhone werken meldingen alleen als de app op je beginscherm staat.', niet: 'Deze browser ondersteunt geen meldingen.' }[push];
+  const pushText = { aan: 'Meldingen staan aan op dit apparaat.', uit: 'Meldingen staan uit op dit apparaat. Zet ze aan voor een seintje bij koffie, de lunchroulette, activiteiten en punten.', geblokkeerd: 'Meldingen zijn geblokkeerd. Zet ze aan via de instellingen van je telefoon of browser.', installeren: 'Op een iPhone werken meldingen alleen als de app op je beginscherm staat.', niet: 'Deze browser ondersteunt geen meldingen.' }[push];
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -54,11 +46,7 @@ export async function render(el, ctx) {
       <h2>Meldingen</h2>
       <p class="small muted" style="margin-top:4px">${pushText}</p>
       ${push === 'uit' ? '<button class="btn primary block" data-act="pushon" style="margin-top:12px">Meldingen aanzetten</button>' : ''}
-      ${push === 'aan' ? `
-        ${prefList.map(([k, l, d]) => `<div class="row" style="margin-top:14px">
-          <div style="flex:1"><div style="font-weight:600">${l}</div><div class="small muted">${d}</div></div>
-          <button type="button" class="switch" role="switch" data-pref="${k}" aria-checked="${prefs[k] !== false}" aria-label="${l}"></button></div>`).join('')}
-        <div class="grid2" style="margin-top:14px">
+      ${push === 'aan' ? `<div class="grid2" style="margin-top:12px">
           <button class="btn soft" data-act="pushtest">Testmelding</button>
           <button class="btn ghost" data-act="pushoff">Uitzetten</button>
         </div>` : ''}
@@ -116,17 +104,9 @@ export async function render(el, ctx) {
       toast('Wachtwoord gewijzigd');
     }));
   el.onclick = async (e) => {
-    const b = e.target.closest('[data-act], [data-pref]');
+    const b = e.target.closest('[data-act]');
     if (!b) return;
     try {
-      if (b.dataset.pref) {
-        const on = b.getAttribute('aria-checked') !== 'true';
-        b.setAttribute('aria-checked', on);
-        const notify = { ...(me.notify || {}), [b.dataset.pref]: on };
-        await q(sb.from('profiles').update({ notify }).eq('id', me.id));
-        me.notify = notify;
-        return;
-      }
       b.disabled = true;
       if (b.dataset.act === 'pushon') { await enablePush(me.id); toast('Meldingen staan aan'); }
       if (b.dataset.act === 'pushoff') { await disablePush(); toast('Meldingen staan uit'); }

@@ -92,7 +92,7 @@ export async function render(el, ctx) {
 
     ${askPush ? `<section class="section card" style="border:2px solid #0FA3B8">
       <h2>Meldingen aanzetten?</h2>
-      <p class="small muted" style="margin-top:4px">Krijg een seintje als iemand koffie vraagt, jij de lunchtafel dekt of je punten krijgt. Je kiest zelf welke, via je profiel.</p>
+      <p class="small muted" style="margin-top:4px">Krijg een seintje als iemand koffie vraagt, jij de lunchtafel dekt of je punten krijgt.</p>
       ${push === 'installeren' ? '<p class="small" style="margin-top:8px">Op een iPhone werkt dit alleen als de app op je beginscherm staat: Safari → deelknop → <strong>Zet op beginscherm</strong>.</p>' : ''}
       <div class="row" style="gap:8px;margin-top:12px">
         ${push === 'uit' ? '<button class="btn primary sm" data-act="push">Aanzetten</button>' : ''}
